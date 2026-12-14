@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECOM DELIVERY — Hub Management & Operations Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html5-qrcode for Inbound / OBD Barcode & QR scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Chart.js for Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- QR badge generation for staff IDs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#060E1F',
+              900: '#0B1936',
+              800: '#122652',
+              700: '#1B3673',
+            },
+            brand: {
+              600: '#1D4ED8',
+              500: '#2563EB',
+              400: '#3B82F6',
+              50: '#EFF6FF',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .loader-spinner {
+      border: 3px solid #E2E8F0;
+      border-top: 3px solid #1D4ED8;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST STACK -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 md:px-0"></div>
+
+  <!-- OFFLINE STATUS BAR -->
+  <div id="offline-banner" class="hidden bg-amber-600 text-white text-xs font-bold px-4 py-2 text-center no-print">
+    OFFLINE MODE — Live Firestore sync paused. Reconnect to commit mutations safely.
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-navy-900 text-white border-b border-navy-800 shadow-sm no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="font-extrabold text-base sm:text-lg tracking-tight leading-none">
+            ECOM <span class="text-blue-400">DELIVERY</span>
+          </div>
+          <div class="text-[10px] font-bold tracking-widest text-blue-200 uppercase mt-0.5">
+            Hub Management & Operations Control
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Role & Hub Badge -->
+      <div id="header-role-info" class="hidden sm:flex items-center gap-2 bg-navy-950/70 px-3 py-1.5 rounded-xl border border-white/10 text-xs">
+        <span id="hdr-role-badge" class="px-2 py-0.5 rounded bg-brand-600 text-white font-extrabold text-[10px] uppercase">ROLE</span>
+        <span id="hdr-hub-badge" class="text-slate-200 font-semibold">All Hubs</span>
+        <span id="hdr-test-otp-badge" class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold text-[10px]">OTP: TEST MODE</span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="hdr-user-email" class="hidden lg:inline text-xs text-slate-300 font-medium"></span>
+        <button id="hdr-signout-btn" onclick="signOutHubPortal()" class="hidden px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-bold transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== GATE 1: GOOGLE SIGN-IN ==================== -->
+    <section id="gate-login" class="max-w-md mx-auto mt-10 bg-white rounded-3xl border border-slate-200 p-7 shadow-xl text-center">
+      <div class="w-14 h-14 rounded-2xl bg-navy-900 text-white flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="building-2" class="w-7 h-7 text-blue-400"></i>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-extrabold uppercase tracking-wider">
+        Control Tower & Hub Operations
+      </span>
+      <h1 class="text-2xl font-extrabold text-navy-900 mt-3">Hub Management Sign-In</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
+        Authenticate using your authorized Google account. Access is governed by verified role records (<code class="font-mono">OWNER</code>, <code class="font-mono">HUB_MANAGER</code>, <code class="font-mono">HUB_CASHIER</code>, <code class="font-mono">OPERATIONS_STAFF</code>) on <code class="font-mono">lodugamer-ef1c6</code>.
+      </p>
+
+      <button id="hub-google-signin-btn" onclick="signInWithGoogleHub()" class="mt-6 w-full py-3.5 px-4 rounded-xl border-2 border-slate-200 hover:border-brand-600 hover:bg-slate-50 font-bold text-sm text-navy-900 flex items-center justify-center gap-3 transition shadow-sm">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+    </section>
+
+    <!-- ==================== GATE 2: UNAUTHORIZED ROLE SCREEN ==================== -->
+    <section id="gate-unauthorized" class="hidden max-w-lg mx-auto mt-8 bg-white rounded-3xl border border-rose-200 p-7 shadow-xl text-center space-y-4">
+      <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i data-lucide="shield-alert" class="w-7 h-7"></i>
+      </div>
+      <h1 class="text-xl font-extrabold text-navy-900">Management Role Not Assigned</h1>
+      <p id="unauth-detail-msg" class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+        Your Google account is signed in, but your Firestore user record does not yet carry an authorized management role (<code class="font-mono">OWNER</code>, <code class="font-mono">HUB_MANAGER</code>, <code class="font-mono">HUB_CASHIER</code>, or <code class="font-mono">OPERATIONS_STAFF</code>).
+      </p>
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs font-mono text-slate-600">
+        UID: <span id="unauth-uid">—</span>
+      </div>
+      <button onclick="recheckAuthorizedRole()" class="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-bold">
+        Re-check Role Authorization
+      </button>
+    </section>
+
+    <!-- ==================== AUTHORIZED HUB MANAGEMENT SHELL ==================== -->
+    <div id="hub-portal-shell" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Navigation Sidebar (3 cols on Desktop) -->
+      <aside class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-1 no-print lg:sticky lg:top-20">
+        <button onclick="switchHubTab('dashboard')" data-htab="dashboard" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-navy-900 text-white text-left">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> <span>Master Analytics Dashboard</span>
+        </button>
+        <button onclick="switchHubTab('pickup')" data-htab="pickup" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="package-search" class="w-4 h-4"></i> <span>Pickup Requests & Allocation</span>
+        </button>
+        <button onclick="switchHubTab('sorting')" data-htab="sorting" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="scan-line" class="w-4 h-4"></i> <span>Sorting, Bagging & Dispatch Prep</span>
+        </button>
+        <button onclick="switchHubTab('transfers')" data-htab="transfers" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="truck" class="w-4 h-4"></i> <span>Inter-Hub Transfers</span>
+        </button>
+        <button onclick="switchHubTab('inbound')" data-htab="inbound" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="scan-barcode" class="w-4 h-4"></i> <span>Inbound Scans & Lifecycle</span>
+        </button>
+        <button onclick="switchHubTab('obd')" data-htab="obd" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="clipboard-check" class="w-4 h-4"></i> <span>OBD Handover Manifests</span>
+        </button>
+        <button onclick="switchHubTab('partners')" data-htab="partners" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="users" class="w-4 h-4"></i> <span>Delivery Partners & Tasks</span>
+        </button>
+        <button onclick="switchHubTab('exceptions')" data-htab="exceptions" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i> <span>Failed Attempts, RTO & OTP</span>
+        </button>
+        <button onclick="switchHubTab('cod')" data-htab="cod" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="banknote" class="w-4 h-4"></i> <span>COD & Cashier Settlement</span>
+        </button>
+        <button onclick="switchHubTab('hubs')" data-htab="hubs" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="warehouse" class="w-4 h-4"></i> <span>Hubs & Customer Directory</span>
+        </button>
+        <button onclick="switchHubTab('attendance')" data-htab="attendance" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="clock" class="w-4 h-4"></i> <span>Attendance & Alerts</span>
+        </button>
+        <button onclick="switchHubTab('reports')" data-htab="reports" class="htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> <span>Reports, Pricing & Audit Log</span>
+        </button>
+      </aside>
+
+      <!-- Main Tab Viewport (9 cols on Desktop) -->
+      <div class="lg:col-span-9 space-y-6">
+
+        <!-- ==================== 1. MASTER ANALYTICS DASHBOARD ==================== -->
+        <section id="htab-dashboard" class="htab-panel space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+            <div>
+              <h1 class="text-xl font-extrabold text-navy-900">ECOM DELIVERY Operations Dashboard</h1>
+              <p class="text-xs text-slate-500">Live Firestore telemetry across shipments, custody handovers, partner approvals, and COD settlements.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="setDateRangeFilter('TODAY')" data-drange="TODAY" class="drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">Today</button>
+              <button onclick="setDateRangeFilter('7D')" data-drange="7D" class="drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">7 Days</button>
+              <button onclick="setDateRangeFilter('30D')" data-drange="30D" class="drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600">30 Days</button>
+              <button onclick="setDateRangeFilter('ALL')" data-drange="ALL" class="drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white">All Time</button>
+            </div>
+          </div>
+
+          <!-- Primary KPI Grid -->
+          <div id="dash-kpi-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Total Shipments</div><div id="kpi-total-shipments" class="text-2xl font-extrabold text-navy-900 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Booked / Pending Pay</div><div id="kpi-booked-shipments" class="text-2xl font-extrabold text-brand-600 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">In-Transit / Hub</div><div id="kpi-transit-hub" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Out for Delivery</div><div id="kpi-ofd-count" class="text-2xl font-extrabold text-amber-600 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Delivered</div><div id="kpi-delivered-count" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Failed / RTO / Cancel</div><div id="kpi-exceptions-count" class="text-2xl font-extrabold text-rose-600 mt-1">0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Active / Pending Partners</div><div id="kpi-partners-summary" class="text-2xl font-extrabold text-navy-900 mt-1">0 / 0</div></div>
+            <div class="bg-navy-900 text-white rounded-2xl p-4"><div class="text-xs text-blue-200 font-semibold">Total COD Collected</div><div id="kpi-cod-collected-total" class="font-mono text-2xl font-extrabold text-emerald-400 mt-1">₹0</div></div>
+          </div>
+
+          <!-- Secondary Financial & Network Metrics -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Pending COD Settlements</div><div id="kpi-cod-pending" class="font-mono text-xl font-extrabold text-amber-600 mt-1">₹0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Confirmed COD Deposits</div><div id="kpi-cod-confirmed" class="font-mono text-xl font-extrabold text-emerald-600 mt-1">₹0</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Delivery Success Rate</div><div id="kpi-success-rate" class="font-mono text-xl font-extrabold text-navy-900 mt-1">0.0%</div></div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4"><div class="text-xs text-slate-500 font-semibold">Active / Total Hubs</div><div id="kpi-hubs-summary" class="font-mono text-xl font-extrabold text-brand-600 mt-1">0 / 0</div></div>
+          </div>
+
+          <!-- Analytics Charts -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="text-sm font-extrabold text-navy-900 mb-3">Shipment Status & Service Breakdown</h3>
+              <canvas id="chart-status-breakdown" height="190"></canvas>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="text-sm font-extrabold text-navy-900 mb-3">Payment Mode & COD Settlement Split</h3>
+              <canvas id="chart-payment-split" height="190"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PICKUP REQUESTS & ALLOCATION ==================== -->
+        <section id="htab-pickup" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div><h2 class="text-lg font-extrabold text-navy-900">Pickup Request Control Desk</h2><p class="text-xs text-slate-500">New booking → pickup pending → rider allocation → pickup scan → hub intake. Every assignment is logged.</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div><label class="font-bold block mb-1">Pickup Hub</label><select id="pickup-hub-select" class="w-full border rounded-xl p-2.5"></select></div>
+              <div><label class="font-bold block mb-1">Assign Approved Partner</label><select id="pickup-partner-select" class="w-full border rounded-xl p-2.5"></select></div>
+              <div><label class="font-bold block mb-1">Search AWB / Sender / PIN</label><input id="pickup-search" oninput="renderPickupQueue()" class="w-full border rounded-xl p-2.5" placeholder="Search pickup queue" /></div>
+            </div>
+            <div class="flex flex-wrap gap-2"><button onclick="startOpsScanner('pickup-awb-input','pickup')" class="px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold">Camera Scan</button><input id="pickup-awb-input" class="flex-1 min-w-40 border rounded-xl p-2.5 font-mono text-xs" placeholder="Scan / enter AWB"/><button onclick="inspectPickupAwb()" class="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-bold">Find Parcel</button></div>
+            <div id="pickup-inspect-card" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-100 text-xs"></div>
+            <div id="pickup-queue-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- ==================== SORTING, BAGGING & DISPATCH PREP ==================== -->
+        <section id="htab-sorting" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div><h2 class="text-lg font-extrabold text-navy-900">Sorting & Bagging Station</h2><p class="text-xs text-slate-500">Scan each parcel, verify destination, create a destination-wise bag and close its manifest. Duplicate scans are rejected.</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="text-xs font-bold">Origin Hub</label><select id="sort-hub-select" class="w-full border rounded-xl p-2.5 text-xs"></select></div><div><label class="text-xs font-bold">Destination Hub</label><select id="sort-dest-hub-select" class="w-full border rounded-xl p-2.5 text-xs"></select></div><div><label class="text-xs font-bold">Bag / Route Label</label><input id="sort-bag-label" class="w-full border rounded-xl p-2.5 text-xs" placeholder="AUTO if blank"/></div></div>
+            <div class="flex gap-2"><button onclick="startOpsScanner('sort-awb-input','sorting')" class="px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold">Camera Scan</button><input id="sort-awb-input" class="flex-1 border rounded-xl p-2.5 font-mono text-xs" placeholder="Scan AWB barcode / QR"/><button onclick="stageSortedParcel()" class="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-bold">Add Scan</button></div>
+            <div class="flex gap-4 text-xs font-bold bg-slate-50 rounded-xl p-3"><span>Scanned: <b id="sort-stage-count">0</b></span><span>COD: <b id="sort-stage-cod">0</b></span><span>Prepaid: <b id="sort-stage-prepaid">0</b></span></div>
+            <div id="sort-stage-list" class="space-y-2"></div>
+            <div class="flex flex-wrap gap-2"><button onclick="clearSortStage()" class="px-4 py-2 border rounded-xl text-xs font-bold">Clear Draft</button><button onclick="closeSortingBag()" class="px-5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-extrabold">Close Bag & Save Manifest</button></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5"><h3 class="font-extrabold text-navy-900 mb-3">Recent Hub Bags</h3><div id="hub-bags-list" class="space-y-2 text-xs"></div></div>
+        </section>
+
+        <!-- ==================== INTER-HUB TRANSFERS ==================== -->
+        <section id="htab-transfers" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div><h2 class="text-lg font-extrabold text-navy-900">Inter-Hub Transfer Control</h2><p class="text-xs text-slate-500">Create a transfer from a closed bag, record dispatch and destination receipt. Custody changes are timestamped.</p></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="text-xs font-bold">Bag ID</label><input id="transfer-bag-id" class="w-full border rounded-xl p-2.5 font-mono text-xs" placeholder="Scan / enter Bag ID"/></div><div><label class="text-xs font-bold">Destination Hub</label><select id="transfer-dest-hub" class="w-full border rounded-xl p-2.5 text-xs"></select></div><div><label class="text-xs font-bold">Vehicle / Trip Ref</label><input id="transfer-vehicle" class="w-full border rounded-xl p-2.5 text-xs" placeholder="Vehicle / trip number"/></div></div>
+            <div class="flex flex-wrap gap-2"><button onclick="startOpsScanner('transfer-bag-id','transfers')" class="px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold">Scan Bag</button><button onclick="createHubTransfer()" class="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-bold">Create Transfer</button></div>
+            <div class="border-t pt-3 space-y-2"><h3 class="font-bold text-navy-900 text-sm">Destination Hub — Receive Scanned Bag</h3><div class="flex gap-2"><button onclick="startOpsScanner('receive-bag-id','transferReceive')" class="px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold">Scan Incoming Bag</button><input id="receive-bag-id" class="flex-1 border rounded-xl p-2.5 text-xs font-mono" placeholder="Scan incoming bag ID"/><button onclick="receiveTransferByBagScan()" class="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">Verify & Receive</button></div></div>
+            <div id="hub-transfers-list" class="space-y-2 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. INBOUND SHIPMENT SCANNING & LIFECYCLE ==================== -->
+        <section id="htab-inbound" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">Inbound Hub Scan & Shipment Lifecycle Control</h2>
+                <p class="text-xs text-slate-500">Scan or enter AWB to verify shipment, log hub arrival/sorting, or execute validated lifecycle transitions.</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="startHubScanner()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                  <i data-lucide="camera" class="w-4 h-4"></i> Camera Scan
+                </button>
+                <button onclick="stopHubScanner()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Stop</button>
+              </div>
+            </div>
+
+            <div id="hub-scanner-box" class="hidden rounded-2xl bg-slate-950 p-2 max-w-md">
+              <div id="hub-qr-reader" class="w-full"></div>
+            </div>
+
+            <form onsubmit="handleInboundLookup(event)" class="flex flex-col sm:flex-row gap-3">
+              <input type="text" id="inbound-awb-input" placeholder="Enter or Scan AWB (e.g., ECOM2026XXXXXX)"
+                class="flex-1 px-4 py-3 rounded-xl border border-slate-300 font-mono text-sm uppercase outline-none focus:border-brand-600" required />
+              <select id="inbound-hub-select" class="px-3.5 py-3 rounded-xl border border-slate-300 text-xs font-bold bg-white outline-none"></select>
+              <button type="submit" class="px-6 py-3 rounded-xl bg-navy-900 text-white text-xs font-extrabold">
+                Inspect & Scan AWB
+              </button>
+            </form>
+
+            <!-- Inspected Shipment Action Panel -->
+            <div id="inbound-shipment-card" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div>
+                  <span id="inb-awb" class="font-mono text-base font-extrabold text-navy-900"></span>
+                  <span id="inb-status-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-blue-100 text-brand-700 font-bold"></span>
+                </div>
+                <div id="inb-payment-info" class="font-mono font-bold text-slate-700"></div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <div class="font-bold text-slate-500 uppercase text-[10px]">Origin → Destination</div>
+                  <div id="inb-route" class="font-bold text-navy-900 mt-0.5"></div>
+                  <div id="inb-parcel-meta" class="text-slate-600 mt-1"></div>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-500 uppercase text-[10px]">Authorized Receiver & Sender</div>
+                  <div id="inb-parties" class="text-slate-700 mt-0.5 leading-relaxed"></div>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                <button onclick="applyLifecycleTransition('ARRIVED_AT_HUB', 'Arrived at Hub')" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white font-bold">
+                  Confirm Inbound Hub Arrival
+                </button>
+                <button onclick="applyLifecycleTransition('SORTED_AT_HUB', 'Sorted at Hub')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold">
+                  Mark Sorted at Hub
+                </button>
+                <button onclick="applyLifecycleTransition('READY_FOR_OBD', 'Ready for OBD Handover')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold">
+                  Mark Ready for OBD
+                </button>
+                <button onclick="applyLifecycleTransition('RETURN_TO_HUB', 'Return to Hub')" class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-bold">
+                  Return to Hub
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. OBD HANDOVER MANIFEST BUILDER ==================== -->
+        <section id="htab-obd" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h2 class="text-lg font-extrabold text-navy-900">Create OBD (Outbound Delivery) Handover Manifest</h2>
+              <p class="text-xs text-slate-500">Transfer verified parcel custody from an authorized Hub to an approved Delivery Partner. Prevents duplicate or already-assigned parcels.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Source Hub *</label>
+                <select id="obd-builder-hub" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Approved Delivery Partner *</label>
+                <select id="obd-builder-partner" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="startOpsScanner('obd-builder-awb-input','obd')" class="px-3 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold">Camera Scan</button>
+              <input type="text" id="obd-builder-awb-input" placeholder="Enter or Scan Parcel AWB to Stage"
+                class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 font-mono text-sm uppercase outline-none" />
+              <button type="button" onclick="stageParcelForObd()" class="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-bold">
+                Stage AWB
+              </button>
+            </div>
+
+            <!-- Staged Batch Summary -->
+            <div class="flex flex-wrap gap-4 text-xs bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 font-bold text-navy-900">
+              <span>Staged Parcels: <span id="obd-stage-count" class="font-mono text-brand-600">0</span></span>
+              <span>COD Parcels: <span id="obd-stage-cod" class="font-mono text-amber-600">0</span></span>
+              <span>Prepaid Parcels: <span id="obd-stage-prepaid" class="font-mono text-emerald-600">0</span></span>
+            </div>
+
+            <div id="obd-staged-items" class="space-y-2 max-h-52 overflow-y-auto text-xs"></div>
+
+            <button onclick="submitHubObdManifest()" class="px-6 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-sm shadow-sm">
+              Confirm OBD Manifest & Transfer Custody
+            </button>
+          </div>
+
+          <!-- Recent OBD Manifests Ledger -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <h3 class="text-base font-extrabold text-navy-900">Recorded OBD Handover Manifests</h3>
+            <div id="hub-obd-history" class="space-y-2.5 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. DELIVERY PARTNERS & ROUTE TASK MONITORING ==================== -->
+        <section id="htab-partners" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">Delivery Partner Approvals & Task Monitoring</h2>
+                <p class="text-xs text-slate-500">Approve/reject pending partner registrations, suspend/reactivate accounts, reassign hubs, and monitor route tasks.</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="filterPartnerList('ALL')" class="pfilt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white">All</button>
+                <button onclick="filterPartnerList('PENDING')" class="pfilt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Pending</button>
+                <button onclick="filterPartnerList('APPROVED')" class="pfilt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Approved</button>
+                <button onclick="filterPartnerList('SUSPENDED')" class="pfilt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">Suspended</button>
+              </div>
+            </div>
+
+            <input type="text" id="partner-search-input" oninput="renderPartnerDirectory()" placeholder="Search by name, Employee ID, mobile, email, or Hub..."
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-brand-600" />
+
+            <div id="partner-directory-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 5. FAILED ATTEMPTS, HUB RETURN & OTP / POD LOGS ==================== -->
+        <section id="htab-exceptions" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-rose-200 p-5 space-y-3">
+            <h2 class="text-lg font-extrabold text-navy-900">Cancellation, Return & Exception Control</h2>
+            <p class="text-xs text-slate-500">Review cancellation requests, failed parcels, return-to-hub and return-to-origin cases. Terminal actions require a reason and are audit logged.</p>
+            <input id="exception-search" oninput="renderExceptionQueue()" class="w-full border rounded-xl p-2.5 text-xs" placeholder="Search AWB / reason / status" />
+            <div id="exception-queue-list" class="space-y-2 text-xs"></div>
+          </div>
+
+          <!-- Receiver Email Delivery OTP (TEST MODE) -->
+          <div class="bg-white rounded-2xl border border-amber-300 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">TEST MODE — NO PAID EMAIL REQUIRED</span>
+                <h2 class="text-lg font-extrabold text-navy-900 mt-1">Receiver Email Delivery OTP Dispatch</h2>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Reads <code class="font-mono">receiver.email</code> from the shipment record (never silently substituting <code class="font-mono">sender.email</code>). In Test Mode, generates a simulated OTP record in <code class="font-mono">deliveryOtp/{awb}</code> with expiry and attempt limits while clearly flagging that production email/Cloud Function sending is disabled until configured.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input type="text" id="otp-gen-awb" placeholder="Enter AWB for Out-for-Delivery OTP"
+                class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 font-mono text-xs uppercase outline-none" />
+              <button onclick="issueTestModeDeliveryOtp()" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold">
+                Generate Test Mode OTP
+              </button>
+            </div>
+            <div id="test-otp-result-box" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs"></div>
+          </div>
+
+          <!-- Failed Delivery Attempts & POD Verification History -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-base font-extrabold text-navy-900">Failed Delivery Attempts</h3>
+              <div id="failed-attempts-feed" class="space-y-2.5 text-xs max-h-80 overflow-y-auto"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-base font-extrabold text-navy-900">OTP & Proof of Delivery (POD) Log</h3>
+              <div id="pod-verification-feed" class="space-y-2.5 text-xs max-h-80 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. COD COLLECTION & HUB CASHIER SETTLEMENT ==================== -->
+        <section id="htab-cod" class="htab-panel hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">COD Collections & Hub Cashier Settlement</h2>
+                <p class="text-xs text-slate-500">Verify physical cash deposits submitted by Delivery Partners, prevent over-settlement, and generate receipts.</p>
+              </div>
+              <span class="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                COD Ledger Isolated from Shipping Tariff
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <h3 class="text-sm font-extrabold text-navy-900 mb-2.5">Pending & Historical Cash Settlements</h3>
+                <div id="hub-settlements-queue" class="space-y-3 text-xs max-h-96 overflow-y-auto"></div>
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-navy-900 mb-2.5">Partner-Wise COD Collection Ledger</h3>
+                <div id="hub-cod-collections-list" class="space-y-2.5 text-xs max-h-96 overflow-y-auto"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 7. HUBS & CUSTOMER DIRECTORY ==================== -->
+        <section id="htab-hubs" class="htab-panel hidden space-y-6">
+          <!-- Hub Administration -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">Logistics Hubs Administration</h2>
+                <p class="text-xs text-slate-500">Create hubs, assign Hub Managers, and activate/deactivate hubs without deleting historical records.</p>
+              </div>
+              <button onclick="openCreateHubModal()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">
+                + Create Hub
+              </button>
+            </div>
+            <div id="hubs-directory-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
+            <div class="border-t border-slate-200 pt-4 space-y-3">
+              <div><h3 class="font-extrabold text-navy-900">Hub Staff & Manager ID Register</h3><p class="text-[11px] text-slate-500">Create a printable staff badge ID for an already-authenticated Google UID. This does not create a Google/Firebase login account.</p></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="staff-name" class="border rounded-xl p-2.5 text-xs" placeholder="Staff / Manager full name"/><input id="staff-uid" class="border rounded-xl p-2.5 text-xs font-mono" placeholder="Existing Firebase Google UID"/><select id="staff-hub" class="border rounded-xl p-2.5 text-xs"></select><select id="staff-role" class="border rounded-xl p-2.5 text-xs"><option value="HUB_MANAGER">Hub Manager</option><option value="OPERATIONS_STAFF">Operations Staff</option><option value="HUB_CASHIER">Hub Cashier</option></select></div>
+              <button onclick="createHubStaffId()" class="px-4 py-2 bg-navy-900 text-white rounded-xl text-xs font-bold">Generate Staff ID & Assign Role</button>
+              <div id="staff-id-result" class="hidden border rounded-xl p-3 bg-slate-50 flex flex-wrap items-center gap-4"><div id="staff-id-qr"></div><div><div class="text-[10px] uppercase font-bold text-slate-500">Generated Staff Badge ID</div><div id="staff-id-value" class="font-mono font-extrabold text-lg"></div><div class="text-[10px] text-slate-500">Print this QR badge for staff identity lookup.</div></div></div>
+              <div class="flex gap-2"><input id="staff-id-scan" class="flex-1 border rounded-xl p-2.5 text-xs font-mono" placeholder="Scan / enter Manager or Staff ID"/><button onclick="startOpsScanner('staff-id-scan','staff')" class="px-3 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold">Scan Staff ID</button><button onclick="lookupStaffById()" class="px-3 py-2 border rounded-xl text-xs font-bold">Lookup</button></div>
+              <div id="staff-lookup-result" class="text-xs"></div>
+              <div id="hub-staff-list" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Customer & Shipment Directory -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg font-extrabold text-navy-900">Customer & Shipment Lookup</h2>
+              <input type="text" id="customer-lookup-input" oninput="renderCustomerShipmentDirectory()" placeholder="Search by AWB, customer email, or customerUid..."
+                class="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+            </div>
+            <div id="customer-shipments-table" class="overflow-x-auto text-xs"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 8. ATTENDANCE & NOTIFICATIONS CENTER ==================== -->
+        <section id="htab-attendance" class="htab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-base font-extrabold text-navy-900">Partner Duty & Attendance Log</h3>
+              <div id="hub-attendance-list" class="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto"></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h3 class="text-base font-extrabold text-navy-900">Notifications Center</h3>
+              <div id="hub-notifications-list" class="space-y-2.5 text-xs max-h-96 overflow-y-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 9. PRICING SETTINGS, REPORTS & AUDIT LOG ==================== -->
+        <section id="htab-reports" class="htab-panel hidden space-y-6">
+          <!-- Owner-Only System & Tariff Settings -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">Tariff & System Settings (<code class="font-mono text-sm">systemSettings/global</code>)</h2>
+                <p class="text-xs text-slate-500">Defaults match Customer Portal: Normal ₹80 / 0.5 KG, Express ₹110 / 0.5 KG, Additional Fee ₹0.</p>
+              </div>
+              <span id="owner-only-badge" class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold uppercase">OWNER ONLY WRITE</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Normal Rate / 0.5 KG (₹)</label>
+                <input type="number" id="set-normal-rate" value="80" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Express Rate / 0.5 KG (₹)</label>
+                <input type="number" id="set-express-rate" value="110" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Additional Fee (₹)</label>
+                <input type="number" id="set-extra-fee" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Cash on Delivery (COD)</label>
+                <select id="set-cod-enabled" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="save-system-settings-btn" onclick="saveOwnerSystemSettings()" class="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-extrabold">
+              Save Tariff & System Settings
+            </button>
+          </div>
+
+          <!-- CSV Exports & Audit Log -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-extrabold text-navy-900">Operational Reports & CSV Exports</h2>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="exportShipmentsCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Export Shipments CSV</button>
+                <button onclick="exportCodSettlementsCsv()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Export COD & Settlements CSV</button>
+                <button onclick="window.print()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold">Print View</button>
+              </div>
+            </div>
+
+            <h3 class="text-sm font-extrabold text-navy-900 pt-2">Immutable Audit Log</h3>
+            <div id="audit-log-feed" class="space-y-2 text-xs max-h-72 overflow-y-auto"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- CREATE HUB MODAL -->
+  <div id="create-hub-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-navy-900">Create New Logistics Hub</h2>
+        <button onclick="closeCreateHubModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitNewHub(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">Hub ID *</label><input type="text" id="nhub-id" required placeholder="HUB-GAYA-01" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono uppercase" /></div>
+          <div><label class="block font-bold mb-1">Hub Code *</label><input type="text" id="nhub-code" required placeholder="GAY01" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono uppercase" /></div>
+        </div>
+        <div><label class="block font-bold mb-1">Hub Name *</label><input type="text" id="nhub-name" required placeholder="Gaya Regional Hub" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div class="grid grid-cols-3 gap-3">
+          <div><label class="block font-bold mb-1">City *</label><input type="text" id="nhub-city" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="block font-bold mb-1">District *</label><input type="text" id="nhub-district" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="block font-bold mb-1">State *</label><input type="text" id="nhub-state" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block font-bold mb-1">PIN Code *</label><input type="text" id="nhub-pin" maxlength="6" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono" /></div>
+          <div><label class="block font-bold mb-1">Contact Number *</label><input type="text" id="nhub-phone" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono" /></div>
+        </div>
+        <div><label class="block font-bold mb-1">Assigned Hub Manager UID</label><input type="text" id="nhub-mgr-uid" placeholder="Optional Firebase UID" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono" /></div>
+        <div><label class="block font-bold mb-1">Full Hub Address *</label><textarea id="nhub-address" rows="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300"></textarea></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCreateHubModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-navy-900 text-white font-bold">Create Hub</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE & HUB OPERATIONS SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      collection,
+      getDocs,
+      onSnapshot,
+      serverTimestamp,
+      runTransaction,
+      addDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // EXACT EXISTING FIREBASE CONFIGURATION (lodugamer-ef1c6)
+    const firebaseConfig = {
+      apiKey: "AIzaSyAH3A1u3A36e0U80KqwBN51dk37QGVDLNM",
+      authDomain: "lodugamer-ef1c6.firebaseapp.com",
+      projectId: "lodugamer-ef1c6",
+      storageBucket: "lodugamer-ef1c6.firebasestorage.app",
+      messagingSenderId: "86322482739",
+      appId: "1:86322482739:web:a5f03bc44116dfb2b19d46",
+      measurementId: "G-9NE8VBF2GE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+
+    const ALLOWED_ROLES = ['OWNER', 'HUB_MANAGER', 'HUB_CASHIER', 'OPERATIONS_STAFF'];
+
+    // APPLICATION STATE
+    let currentUser = null;
+    let staffRecord = null;
+    let activeRole = null;
+    let assignedHubId = null;
+
+    let allShipments = [];
+    let allUsers = [];
+    let allHubs = [];
+    let allHandovers = [];
+    let allDeliveryAttempts = [];
+    let allDeliveryOtps = [];
+    let allCodCollections = [];
+    let allCashSettlements = [];
+    let allAttendance = [];
+    let allNotifications = [];
+    let allAuditLogs = [];
+    let allHubBags = [];
+    let allHubTransfers = [];
+    let allHubStaff = [];
+    let sortStage = [];
+    let opsQrScanner = null;
+
+    let dateRangeFilter = 'ALL';
+    let partnerStatusFilter = 'ALL';
+    let inspectedInboundShipment = null;
+    let stagedObdParcels = [];
+    let hubQrScanner = null;
+
+    let statusChartInstance = null;
+    let paymentChartInstance = null;
+
+    // ==================== AUTH & ROLE RESOLUTION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
+      window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (!user) {
+        activeRole = null;
+        staffRecord = null;
+        showGate('gate-login');
+        document.getElementById('hdr-signout-btn').classList.add('hidden');
+        document.getElementById('header-role-info').classList.add('hidden');
+        document.getElementById('hdr-user-email').textContent = '';
+        return;
+      }
+
+      document.getElementById('hdr-signout-btn').classList.remove('hidden');
+      document.getElementById('hdr-user-email').textContent = user.email || '';
+      await resolveAuthorizedRole(user);
+    });
+
+    window.signInWithGoogleHub = async () => {
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        showToast(err.message || 'Google Sign-In failed.', 'error');
+      }
+    };
+
+    window.signOutHubPortal = async () => {
+      await stopHubScanner();
+      await signOut(auth);
+      showToast('Signed out.', 'info');
+    };
+
+    window.recheckAuthorizedRole = async () => {
+      if (currentUser) await resolveAuthorizedRole(currentUser);
+    };
+
+    async function resolveAuthorizedRole(user) {
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (!snap.exists()) {
+          showUnauthorized(user.uid, 'No user record exists for this Google account.');
+          return;
+        }
+        const data = snap.data();
+        const role = String(data.role || '').toUpperCase();
+
+        if (!ALLOWED_ROLES.includes(role)) {
+          showUnauthorized(user.uid, `Current account role "${data.role || 'CUSTOMER'}" does not have Hub Management permissions.`);
+          return;
+        }
+
+        staffRecord = data;
+        activeRole = role;
+        assignedHubId = data.assignedHubId || null;
+
+        document.getElementById('header-role-info').classList.remove('hidden');
+        document.getElementById('header-role-info').classList.add('sm:flex');
+        document.getElementById('hdr-role-badge').textContent = activeRole;
+        document.getElementById('hdr-hub-badge').textContent = activeRole === 'OWNER'
+          ? 'All Hubs (Network)'
+          : `Hub: ${assignedHubId || 'Unassigned'}`;
+
+        // Lock Owner-only settings button if not OWNER
+        const saveSetBtn = document.getElementById('save-system-settings-btn');
+        if (activeRole !== 'OWNER') {
+          saveSetBtn.disabled = true;
+          saveSetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          saveSetBtn.textContent = 'Owner Permission Required to Modify Tariffs';
+        } else {
+          saveSetBtn.disabled = false;
+          saveSetBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          saveSetBtn.textContent = 'Save Tariff & System Settings';
+        }
+
+        showGate('hub-portal-shell');
+        subscribeAllCollections();
+      } catch (err) {
+        console.error(err);
+        showUnauthorized(user.uid, 'Unable to verify role permissions from Firestore.');
+      }
+    }
+
+    function showUnauthorized(uid, msg) {
+      document.getElementById('unauth-uid').textContent = uid;
+      document.getElementById('unauth-detail-msg').textContent = msg;
+      showGate('gate-unauthorized');
+    }
+
+    function showGate(gateId) {
+      ['gate-login', 'gate-unauthorized', 'hub-portal-shell'].forEach(id => {
+        document.getElementById(id)?.classList.add('hidden');
+      });
+      document.getElementById(gateId)?.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ==================== LIVE FIRESTORE SUBSCRIPTIONS ====================
+    function subscribeAllCollections() {
+      onSnapshot(collection(db, 'shipments'), (snap) => {
+        allShipments = snap.docs.map(d => ({ ...d.data(), _docId: d.id }));
+        allShipments.sort((a, b) => new Date(b.createdAtIso || 0) - new Date(a.createdAtIso || 0));
+        refreshDashboard();
+        renderCustomerShipmentDirectory();
+        renderPickupQueue();
+        renderExceptionQueue();
+      });
+
+      onSnapshot(collection(db, 'users'), (snap) => {
+        allUsers = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+        renderPartnerDirectory();
+        populateObdDropdowns();
+        populateOpsDropdowns();
+        refreshDashboard();
+      });
+
+      onSnapshot(collection(db, 'hubs'), (snap) => {
+        allHubs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderHubsDirectory();
+        populateObdDropdowns();
+        populateOpsDropdowns();
+        refreshDashboard();
+      });
+
+      onSnapshot(collection(db, 'handoverManifests'), (snap) => {
+        allHandovers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allHandovers.sort((a, b) => new Date(b.handoverTimestampIso || 0) - new Date(a.handoverTimestampIso || 0));
+        renderHubObdHistory();
+      });
+
+      onSnapshot(collection(db, 'deliveryAttempts'), (snap) => {
+        allDeliveryAttempts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allDeliveryAttempts.sort((a, b) => new Date(b.attemptTimestampIso || 0) - new Date(a.attemptTimestampIso || 0));
+        renderFailedAttemptsFeed();
+      });
+
+      onSnapshot(collection(db, 'deliveryOtp'), (snap) => {
+        allDeliveryOtps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderPodAndOtpFeed();
+      });
+
+      onSnapshot(collection(db, 'codCollections'), (snap) => {
+        allCodCollections = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderCodModule();
+        refreshDashboard();
+      });
+
+      onSnapshot(collection(db, 'cashSettlements'), (snap) => {
+        allCashSettlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allCashSettlements.sort((a, b) => new Date(b.submittedAtIso || 0) - new Date(a.submittedAtIso || 0));
+        renderCodModule();
+        refreshDashboard();
+      });
+
+      onSnapshot(collection(db, 'partnerAttendance'), (snap) => {
+        allAttendance = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allAttendance.sort((a, b) => new Date(b.timestampIso || 0) - new Date(a.timestampIso || 0));
+        renderHubAttendance();
+      });
+
+      onSnapshot(collection(db, 'notifications'), (snap) => {
+        allNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allNotifications.sort((a, b) => new Date(b.createdAtIso || 0) - new Date(a.createdAtIso || 0));
+        renderHubNotifications();
+      });
+
+      onSnapshot(collection(db, 'auditLogs'), (snap) => {
+        allAuditLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allAuditLogs.sort((a, b) => new Date(b.timestampIso || 0) - new Date(a.timestampIso || 0));
+        renderAuditLogs();
+      });
+
+      onSnapshot(collection(db, 'hubBags'), (snap) => {
+        allHubBags = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allHubBags.sort((a,b) => new Date(b.createdAtIso || 0) - new Date(a.createdAtIso || 0));
+        renderHubBags();
+      });
+      onSnapshot(collection(db, 'hubTransferManifests'), (snap) => {
+        allHubTransfers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allHubTransfers.sort((a,b) => new Date(b.createdAtIso || 0) - new Date(a.createdAtIso || 0));
+        renderHubTransfers();
+      });
+      onSnapshot(collection(db, 'hubStaff'), (snap) => {
+        allHubStaff = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderHubStaff();
+      });
+
+      loadSettingsForm();
+    }
+
+    // ==================== ANALYTICS DASHBOARD ====================
+    window.setDateRangeFilter = (range) => {
+      dateRangeFilter = range;
+      document.querySelectorAll('.drange-btn').forEach(b => {
+        b.className = b.dataset.drange === range
+          ? 'drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-navy-900 text-white'
+          : 'drange-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600';
+      });
+      refreshDashboard();
+    };
+
+    function getFilteredShipmentsByRange() {
+      if (dateRangeFilter === 'ALL') return allShipments;
+      const now = Date.now();
+      const days = dateRangeFilter === 'TODAY' ? 1 : (dateRangeFilter === '7D' ? 7 : 30);
+      const cutoff = now - days * 24 * 60 * 60 * 1000;
+      return allShipments.filter(s => {
+        const t = new Date(s.createdAtIso || 0).getTime();
+        return t >= cutoff;
+      });
+    }
+
+    function refreshDashboard() {
+      const shipments = getFilteredShipmentsByRange();
+      const total = shipments.length;
+      const booked = shipments.filter(s => ['BOOKED', 'PAYMENT_PENDING'].includes(s.shipmentStatus)).length;
+      const transitHub = shipments.filter(s => ['PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_HUB', 'SORTED_AT_HUB', 'READY_FOR_OBD', 'DISPATCHED_FROM_HUB'].includes(s.shipmentStatus)).length;
+      const ofd = shipments.filter(s => s.shipmentStatus === 'OUT_FOR_DELIVERY').length;
+      const delivered = shipments.filter(s => s.shipmentStatus === 'DELIVERED').length;
+      const exceptions = shipments.filter(s => ['DELIVERY_ATTEMPT_FAILED', 'DELIVERY_FAILED', 'RETURN_TO_ORIGIN', 'RETURN_TO_HUB', 'RETURNED', 'CANCELLED'].includes(s.shipmentStatus)).length;
+
+      const partners = allUsers.filter(u => u.partnerProfile);
+      const activePartners = partners.filter(u => u.partnerProfile.accountStatus === 'APPROVED').length;
+      const pendingPartners = partners.filter(u => u.partnerProfile.accountStatus === 'PENDING').length;
+
+      const codCollected = allCodCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const codConfirmed = allCashSettlements.filter(st => st.confirmationStatus === 'CONFIRMED').reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const codPending = Math.max(0, codCollected - codConfirmed);
+
+      const activeHubs = allHubs.filter(h => h.status !== 'INACTIVE').length;
+      const successRate = total > 0 ? ((delivered / total) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpi-total-shipments').textContent = total;
+      document.getElementById('kpi-booked-shipments').textContent = booked;
+      document.getElementById('kpi-transit-hub').textContent = transitHub;
+      document.getElementById('kpi-ofd-count').textContent = ofd;
+      document.getElementById('kpi-delivered-count').textContent = delivered;
+      document.getElementById('kpi-exceptions-count').textContent = exceptions;
+      document.getElementById('kpi-partners-summary').textContent = `${activePartners} / ${pendingPartners}`;
+      document.getElementById('kpi-cod-collected-total').textContent = `₹${codCollected}`;
+
+      document.getElementById('kpi-cod-pending').textContent = `₹${codPending}`;
+      document.getElementById('kpi-cod-confirmed').textContent = `₹${codConfirmed}`;
+      document.getElementById('kpi-success-rate').textContent = `${successRate}%`;
+      document.getElementById('kpi-hubs-summary').textContent = `${activeHubs} / ${allHubs.length}`;
+
+      renderCharts(shipments, codConfirmed, codPending);
+    }
+
+    function renderCharts(shipments, codConfirmed, codPending) {
+      const normalCnt = shipments.filter(s => s.deliveryType === 'NORMAL').length;
+      const expressCnt = shipments.filter(s => s.deliveryType === 'EXPRESS').length;
+      const deliveredCnt = shipments.filter(s => s.shipmentStatus === 'DELIVERED').length;
+      const activeCnt = shipments.filter(s => s.shipmentStatus !== 'DELIVERED' && s.shipmentStatus !== 'CANCELLED').length;
+
+      const c1 = document.getElementById('chart-status-breakdown');
+      if (c1 && typeof Chart !== 'undefined') {
+        if (statusChartInstance) statusChartInstance.destroy();
+        statusChartInstance = new Chart(c1, {
+          type: 'bar',
+          data: {
+            labels: ['Normal', 'Express', 'Active Route', 'Delivered'],
+            datasets: [{
+              label: 'Shipments',
+              data: [normalCnt, expressCnt, activeCnt, deliveredCnt],
+              backgroundColor: ['#1D4ED8', '#F59E0B', '#6366F1', '#10B981'],
+              borderRadius: 8
+            }]
+          },
+          options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+      }
+
+      const prepaidCnt = shipments.filter(s => s.paymentMethod === 'PREPAID').length;
+      const codCnt = shipments.filter(s => s.paymentMethod === 'COD').length;
+      const c2 = document.getElementById('chart-payment-split');
+      if (c2 && typeof Chart !== 'undefined') {
+        if (paymentChartInstance) paymentChartInstance.destroy();
+        paymentChartInstance = new Chart(c2, {
+          type: 'doughnut',
+          data: {
+            labels: ['Prepaid Orders', 'COD Orders', 'Settled COD ₹', 'Pending COD ₹'],
+            datasets: [{
+              data: [prepaidCnt, codCnt, codConfirmed, codPending],
+              backgroundColor: ['#0B1936', '#3B82F6', '#10B981', '#F59E0B']
+            }]
+          },
+          options: { responsive: true }
+        });
+      }
+    }
+
+    // ==================== INBOUND SCANNING & LIFECYCLE ====================
+    window.startHubScanner = async () => {
+      try {
+        document.getElementById('hub-scanner-box').classList.remove('hidden');
+        hubQrScanner = new Html5Qrcode('hub-qr-reader');
+        await hubQrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: 220 },
+          (decoded) => {
+            let awb = decoded.trim().toUpperCase();
+            if (decoded.startsWith('{')) {
+              try { awb = JSON.parse(decoded).awb || awb; } catch (_) {}
+            }
+            document.getElementById('inbound-awb-input').value = awb;
+            stopHubScanner();
+            inspectShipmentByAwb(awb);
+          },
+          () => {}
+        );
+      } catch (e) {
+        showToast('Camera unavailable. Enter AWB manually.', 'error');
+      }
+    };
+
+    window.stopHubScanner = async () => {
+      if (hubQrScanner) {
+        try { await hubQrScanner.stop(); hubQrScanner.clear(); } catch (_) {}
+        hubQrScanner = null;
+      }
+      document.getElementById('hub-scanner-box')?.classList.add('hidden');
+    };
+
+    window.handleInboundLookup = (e) => {
+      e.preventDefault();
+      const awb = document.getElementById('inbound-awb-input').value.trim().toUpperCase();
+      inspectShipmentByAwb(awb);
+    };
+
+    async function inspectShipmentByAwb(awb) {
+      const cleanAwb = awb.replace(/[^A-Z0-9]/g, '');
+      const snap = await getDoc(doc(db, 'shipments', cleanAwb));
+      if (!snap.exists()) {
+        showToast(`AWB ${cleanAwb} not found.`, 'error');
+        return;
+      }
+      const s = snap.data();
+      inspectedInboundShipment = s;
+
+      document.getElementById('inbound-shipment-card').classList.remove('hidden');
+      document.getElementById('inb-awb').textContent = s.awbNumber;
+      document.getElementById('inb-status-badge').textContent = s.currentStatusLabel || s.shipmentStatus;
+      document.getElementById('inb-payment-info').textContent = `${s.paymentMethod} (${s.paymentStatus})${s.paymentMethod === 'COD' ? ` • COD ₹${s.codAmount}` : ''}`;
+      document.getElementById('inb-route').textContent = `${s.origin?.city} (${s.origin?.pincode}) → ${s.destination?.city} (${s.destination?.pincode})`;
+      document.getElementById('inb-parcel-meta').textContent = `${s.deliveryType} • ${s.actualWeight} KG (Chg ${s.chargeableWeight} KG) • ${s.parcelDetails?.category || ''}`;
+      document.getElementById('inb-parties').innerHTML = `
+        <strong>Sender:</strong> ${escapeHtml(s.sender?.name)} (+91 ${escapeHtml(s.sender?.mobile)})<br/>
+        <strong>Receiver:</strong> ${escapeHtml(s.receiver?.name)} (+91 ${escapeHtml(s.receiver?.mobile)}) — ${escapeHtml(s.receiver?.address)}
+      `;
+    }
+
+    window.applyLifecycleTransition = async (nextStatus, nextLabel) => {
+      if (!inspectedInboundShipment) return;
+      if (activeRole === 'HUB_CASHIER') {
+        showToast('Hub Cashiers cannot alter parcel delivery statuses.', 'error');
+        return;
+      }
+      const s = inspectedInboundShipment;
+      if (s.shipmentStatus === 'DELIVERED' || s.shipmentStatus === 'CANCELLED') {
+        showToast(`Cannot transition terminal shipment (${s.shipmentStatus}).`, 'error');
+        return;
+      }
+
+      const selectedHub = document.getElementById('inbound-hub-select').value || assignedHubId || 'HUB-MAIN';
+      const nowIso = new Date().toISOString();
+
+      try {
+        await updateDoc(doc(db, 'shipments', s.awbNumber), {
+          shipmentStatus: nextStatus,
+          currentStatusLabel: nextLabel,
+          currentHubId: selectedHub,
+          currentLocation: `${nextLabel} • ${selectedHub}`,
+          updatedAt: serverTimestamp(),
+          updatedAtIso: nowIso
+        });
+
+        await addDoc(collection(db, 'shipmentEvents'), {
+          shipmentId: s.shipmentId,
+          awbNumber: s.awbNumber,
+          status: nextStatus,
+          statusLabel: nextLabel,
+          location: selectedHub,
+          eventTimestamp: serverTimestamp(),
+          eventTimestampIso: nowIso,
+          updatedBy: currentUser.uid,
+          eventType: 'HUB_LIFECYCLE_UPDATE',
+          publicVisibility: true
+        });
+
+        await writeAuditLog('SHIPMENT_STATUS_UPDATE', s.awbNumber, `Status changed to ${nextStatus} at ${selectedHub}`);
+        showToast(`Updated ${s.awbNumber} → ${nextLabel}`, 'success');
+        await inspectShipmentByAwb(s.awbNumber);
+      } catch (err) {
+        showToast('Failed to update shipment lifecycle.', 'error');
+      }
+    };
+
+    // ==================== EXPANDED HUB OPERATIONS ====================
+    function hubAllowed(hubId) {
+      return activeRole === 'OWNER' || !assignedHubId || assignedHubId === hubId;
+    }
+    function currentHub() {
+      return assignedHubId || document.getElementById('pickup-hub-select')?.value || document.getElementById('sort-hub-select')?.value || '';
+    }
+    function populateOpsDropdowns() {
+      const visibleHubs = activeRole === 'OWNER' ? allHubs : allHubs.filter(h => h.id === assignedHubId);
+      const opts = visibleHubs.map(h => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.hubName || h.id)} (${escapeHtml(h.id)})</option>`).join('') || '<option value="">No hub assigned</option>';
+      ['pickup-hub-select','sort-hub-select','staff-hub'].forEach(id => { const e=document.getElementById(id); if(e){ e.innerHTML=opts; if(assignedHubId) e.value=assignedHubId; }});
+      const dest = allHubs.filter(h => h.id !== currentHub() && h.status !== 'INACTIVE').map(h => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.hubName || h.id)}</option>`).join('') || '<option value="">No other hub</option>';
+      ['sort-dest-hub-select','transfer-dest-hub'].forEach(id => { const e=document.getElementById(id); if(e) e.innerHTML=dest; });
+      const partners=allUsers.filter(u=>u.partnerProfile?.accountStatus==='APPROVED');
+      const p=document.getElementById('pickup-partner-select');
+      if(p) p.innerHTML=partners.map(u=>`<option value="${escapeHtml(u.uid)}">${escapeHtml(u.partnerProfile.fullName || u.email || u.uid)} — ${escapeHtml(u.partnerProfile.employeeId || '')}</option>`).join('') || '<option value="">No approved partners</option>';
+    }
+    window.startOpsScanner = async (inputId, mode) => {
+      try {
+        if (opsQrScanner) { try { await opsQrScanner.stop(); opsQrScanner.clear(); } catch(_){} }
+        const host=document.createElement('div'); host.id='ops-qr-reader'; host.className='fixed bottom-4 right-4 z-[80] bg-slate-950 p-2 rounded-xl w-[min(92vw,380px)] shadow-2xl';
+        const close=document.createElement('button'); close.textContent='Close Scanner'; close.className='w-full bg-white text-slate-900 rounded-lg p-2 text-xs font-bold mb-2'; close.onclick=()=>window.stopOpsScanner(); host.appendChild(close);
+        const reader=document.createElement('div'); reader.id='ops-qr-camera'; host.appendChild(reader); document.body.appendChild(host);
+        opsQrScanner=new Html5Qrcode('ops-qr-camera');
+        await opsQrScanner.start({facingMode:'environment'},{fps:10,qrbox:220},async decoded=>{
+          let value=decoded.trim(); try{const obj=JSON.parse(value); value=obj.awb || obj.awbNumber || obj.bagId || obj.staffId || value;}catch(_){}
+          const input=document.getElementById(inputId); if(input) input.value=value;
+          await window.stopOpsScanner();
+          if(mode==='pickup') window.inspectPickupAwb();
+          if(mode==='sorting') window.stageSortedParcel();
+          if(mode==='transfers') showToast('Bag ID scanned. Confirm destination and create transfer.', 'success');
+          if(mode==='staff') window.lookupStaffById();
+          if(mode==='obd') window.stageParcelForObd();
+          if(mode==='transferReceive') window.receiveTransferByBagScan();
+        },()=>{});
+      } catch(e){ showToast('Camera scan unavailable. Use manual AWB / ID entry.', 'error'); }
+    };
+    window.stopOpsScanner = async () => { if(opsQrScanner){try{await opsQrScanner.stop();opsQrScanner.clear();}catch(_){} opsQrScanner=null;} document.getElementById('ops-qr-reader')?.remove(); };
+
+    function pickupEligible(s){ return ['BOOKED','PICKUP_REQUESTED','PICKUP_PENDING'].includes(String(s.shipmentStatus||'').toUpperCase()) && !s.pickedUpAtIso; }
+    function renderPickupQueue(){
+      const el=document.getElementById('pickup-queue-list'); if(!el)return;
+      const q=(document.getElementById('pickup-search')?.value||'').toLowerCase();
+      const hub=document.getElementById('pickup-hub-select')?.value || assignedHubId;
+      const rows=allShipments.filter(s=>pickupEligible(s) && (!hub || !s.pickupHubId || s.pickupHubId===hub || s.currentHubId===hub) && (!q || [s.awbNumber,s.sender?.name,s.sender?.mobile,s.origin?.pincode,s.origin?.city].some(v=>String(v||'').toLowerCase().includes(q))));
+      el.innerHTML=rows.slice(0,100).map(s=>`<div class="p-3 border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><b class="font-mono text-navy-900">${escapeHtml(s.awbNumber)}</b><div class="text-slate-600">${escapeHtml(s.sender?.name||'Sender')} • ${escapeHtml(s.origin?.city||'')} ${escapeHtml(s.origin?.pincode||'')}</div><div class="text-[10px] text-slate-400">${escapeHtml(s.shipmentStatus)} • ${escapeHtml(s.deliveryType||'')}</div></div><button onclick="assignPickupPartner('${escapeHtml(s._docId||s.awbNumber)}')" class="px-3 py-2 bg-brand-600 text-white rounded-lg font-bold">Assign Selected Rider</button></div>`).join('') || '<p class="text-slate-400 py-4">No pending pickup requests for this hub.</p>';
+    }
+    window.inspectPickupAwb=async()=>{const awb=(document.getElementById('pickup-awb-input').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(!awb)return; const snap=await getDoc(doc(db,'shipments',awb)); const box=document.getElementById('pickup-inspect-card'); box.classList.remove('hidden'); if(!snap.exists()){box.textContent='AWB not found.';return;} const s=snap.data(); box.innerHTML=`<b>${escapeHtml(s.awbNumber||awb)}</b> • ${escapeHtml(s.shipmentStatus)}<br/>Pickup: ${escapeHtml(s.sender?.name||'')} • ${escapeHtml(s.origin?.city||'')} • ${escapeHtml(s.origin?.pincode||'')}<br/><button onclick="assignPickupPartner('${escapeHtml(snap.id)}')" class="mt-2 px-3 py-2 bg-brand-600 text-white rounded-lg font-bold">Assign Rider</button>`;};
+    window.assignPickupPartner=async(awb)=>{
+      if(!['OWNER','HUB_MANAGER','OPERATIONS_STAFF'].includes(activeRole)){showToast('Pickup allocation permission required.','error');return;}
+      const partnerUid=document.getElementById('pickup-partner-select').value; const hubId=document.getElementById('pickup-hub-select').value||assignedHubId;
+      const selectedPartner=allUsers.find(u=>u.uid===partnerUid); if(selectedPartner?.partnerProfile?.assignedHubId && selectedPartner.partnerProfile.assignedHubId!==hubId){showToast('Selected rider is assigned to a different hub.','error');return;}
+      if(!partnerUid||!hubId){showToast('Select hub and approved rider.','error');return;}
+      const ref=doc(db,'shipments',awb); const now=new Date().toISOString();
+      try{await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw new Error('AWB not found');const s=snap.data();if(!pickupEligible(s))throw new Error('This parcel is no longer eligible for pickup allocation.');tx.update(ref,{shipmentStatus:'PICKUP_ASSIGNED',currentStatusLabel:'Pickup Rider Assigned',pickupHubId:hubId,assignedPickupPartnerUid:partnerUid,pickupAssignedAtIso:now,updatedAt:serverTimestamp(),updatedAtIso:now});tx.set(doc(collection(db,'shipmentEvents')),{awbNumber:awb,shipmentId:s.shipmentId,status:'PICKUP_ASSIGNED',statusLabel:'Pickup Rider Assigned',location:hubId,updatedBy:currentUser.uid,partnerUid,eventType:'PICKUP_ALLOCATION',eventTimestamp:serverTimestamp(),eventTimestampIso:now,publicVisibility:true});});
+      await addDoc(collection(db,'notifications'),{partnerUid,hubId,type:'PICKUP_ASSIGNED',message:`Pickup assigned for AWB ${awb}.`,read:false,createdAt:serverTimestamp(),createdAtIso:now}); await writeAuditLog('PICKUP_PARTNER_ASSIGNED',awb,`Pickup assigned to ${partnerUid} at ${hubId}`); showToast('Pickup rider assigned.','success'); renderPickupQueue();}catch(e){showToast(e.message||'Pickup assignment failed.','error');}
+    };
+
+    // Sorting station: scans are staged locally, then committed atomically with bag manifest.
+    window.stageSortedParcel=async()=>{const awb=(document.getElementById('sort-awb-input').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!awb)return;if(sortStage.length>=200){showToast('One bag is limited to 200 parcels. Close this bag before scanning more.','error');return;}if(sortStage.some(x=>x.awbNumber===awb)){showToast('Duplicate AWB scan rejected.','error');return;}const snap=await getDoc(doc(db,'shipments',awb));if(!snap.exists()){showToast('AWB not found.','error');return;}const s=snap.data();if(['DELIVERED','CANCELLED','RETURN_TO_ORIGIN','RETURNED'].includes(s.shipmentStatus)){showToast('Terminal / return shipment cannot be bagged.','error');return;}const hub=document.getElementById('sort-hub-select').value||assignedHubId;if(s.currentHubId && hub && s.currentHubId!==hub){showToast(`Parcel custody shows ${s.currentHubId}, not ${hub}.`,'error');return;}sortStage.push({awbNumber:awb,shipmentId:s.shipmentId||awb,paymentMethod:s.paymentMethod||'',codAmount:Number(s.codAmount)||0,destination:s.destination||{},scanTimestampIso:new Date().toISOString()});document.getElementById('sort-awb-input').value='';renderSortStage();};
+    function renderSortStage(){const e=document.getElementById('sort-stage-list');if(!e)return;document.getElementById('sort-stage-count').textContent=sortStage.length;document.getElementById('sort-stage-cod').textContent=sortStage.filter(x=>x.paymentMethod==='COD').length;document.getElementById('sort-stage-prepaid').textContent=sortStage.filter(x=>x.paymentMethod!=='COD').length;e.innerHTML=sortStage.map((x,i)=>`<div class="p-2 border rounded-lg flex justify-between"><span><b class="font-mono">${escapeHtml(x.awbNumber)}</b> • ${escapeHtml(x.destination.city||'')} (${escapeHtml(x.destination.pincode||'')})</span><button onclick="removeSortStage(${i})" class="text-rose-600 font-bold">Remove</button></div>`).join('')||'<p class="text-slate-400">No parcels scanned yet.</p>';}
+    window.removeSortStage=i=>{sortStage.splice(i,1);renderSortStage();}; window.clearSortStage=()=>{sortStage=[];renderSortStage();};
+    window.closeSortingBag=async()=>{if(!['OWNER','HUB_MANAGER','OPERATIONS_STAFF'].includes(activeRole)){showToast('Sorting permission required.','error');return;}if(!sortStage.length){showToast('Scan at least one parcel.','error');return;}const hubId=document.getElementById('sort-hub-select').value||assignedHubId;const destinationHubId=document.getElementById('sort-dest-hub-select').value;const bagId=(document.getElementById('sort-bag-label').value.trim().toUpperCase()||`BAG-${Date.now()}`);const now=new Date().toISOString();try{await runTransaction(db,async tx=>{const refs=sortStage.map(x=>doc(db,'shipments',x.awbNumber));const snaps=[];for(const r of refs)snaps.push(await tx.get(r));snaps.forEach((snap,i)=>{if(!snap.exists())throw new Error(`${sortStage[i].awbNumber} missing`);const d=snap.data();if(['DELIVERED','CANCELLED','RETURNED'].includes(d.shipmentStatus))throw new Error(`${sortStage[i].awbNumber} is not eligible`);tx.update(refs[i],{shipmentStatus:'SORTED_AT_HUB',currentStatusLabel:'Sorted & Bagged at Hub',currentHubId:hubId,hubBagId:bagId,sortedAtIso:now,updatedAt:serverTimestamp(),updatedAtIso:now});tx.set(doc(collection(db,'shipmentEvents')),{awbNumber:sortStage[i].awbNumber,shipmentId:d.shipmentId,status:'SORTED_AT_HUB',statusLabel:`Sorted into ${bagId}`,location:hubId,bagId,updatedBy:currentUser.uid,eventType:'HUB_SORT_BAG',eventTimestamp:serverTimestamp(),eventTimestampIso:now,publicVisibility:true});});tx.set(doc(db,'hubBags',bagId),{bagId,hubId,destinationHubId:destinationHubId||null,bagLabel:document.getElementById('sort-bag-label').value.trim()||bagId,parcels:sortStage,parcelCount:sortStage.length,bagStatus:'CLOSED',createdByUid:currentUser.uid,createdAt:serverTimestamp(),createdAtIso:now});});await writeAuditLog('HUB_BAG_CLOSED',bagId,`Closed bag with ${sortStage.length} parcels at ${hubId}`);sortStage=[];renderSortStage();showToast(`Bag ${bagId} closed successfully.`,'success');}catch(e){showToast(e.message||'Unable to close bag.','error');}};
+    function renderHubBags(){const e=document.getElementById('hub-bags-list');if(!e)return;e.innerHTML=allHubBags.slice(0,30).map(b=>`<div class="p-3 border rounded-xl flex flex-wrap justify-between gap-2"><div><b class="font-mono">${escapeHtml(b.bagId||b.id)}</b><div class="text-slate-500">${escapeHtml(b.hubId||'')} → ${escapeHtml(b.destinationHubId||'Destination pending')} • ${Number(b.parcelCount)||0} parcels</div></div><span class="font-bold">${escapeHtml(b.bagStatus||'')}</span></div>`).join('')||'<p class="text-slate-400">No bags closed yet.</p>';}
+
+    window.createHubTransfer=async()=>{
+      if(!['OWNER','HUB_MANAGER','OPERATIONS_STAFF'].includes(activeRole)){showToast('Transfer permission required.','error');return;}
+      const bagId=document.getElementById('transfer-bag-id').value.trim().toUpperCase();
+      const destinationHubId=document.getElementById('transfer-dest-hub').value;
+      const vehicleRef=document.getElementById('transfer-vehicle').value.trim();
+      if(!bagId||!destinationHubId){showToast('Enter bag ID and destination hub.','error');return;}
+      const transferId=`TRF-${Date.now()}`; const now=new Date().toISOString();
+      try{
+        await runTransaction(db,async tx=>{
+          const bagRef=doc(db,'hubBags',bagId); const bagSnap=await tx.get(bagRef);
+          if(!bagSnap.exists())throw new Error('Closed bag not found.');
+          const bag=bagSnap.data();
+          if(bag.bagStatus!=='CLOSED')throw new Error('Only a closed bag can be dispatched.');
+          if(bag.hubId!==currentHub()&&activeRole!=='OWNER')throw new Error('This bag is not under your assigned hub.');
+          if(bag.destinationHubId && bag.destinationHubId!==destinationHubId)throw new Error('Destination does not match the bag sorting destination.');
+          const parcels=Array.isArray(bag.parcels)?bag.parcels:[];
+          const shipmentRefs=parcels.map(item=>doc(db,'shipments',item.awbNumber));
+          const shipmentSnaps=[];
+          for(const ref of shipmentRefs) shipmentSnaps.push(await tx.get(ref));
+          shipmentSnaps.forEach((snap,i)=>{if(!snap.exists())throw new Error(`Parcel ${parcels[i].awbNumber} is missing.`);const d=snap.data();if(d.hubBagId!==bagId)throw new Error(`Parcel ${parcels[i].awbNumber} is no longer in this bag.`);});
+          tx.set(doc(db,'hubTransferManifests',transferId),{transferId,bagId,sourceHubId:bag.hubId,destinationHubId,vehicleRef,parcelCount:parcels.length,parcels,transferStatus:'DISPATCHED',createdByUid:currentUser.uid,createdAt:serverTimestamp(),createdAtIso:now,dispatchedAtIso:now});
+          tx.update(bagRef,{bagStatus:'IN_TRANSIT',transferId,destinationHubId,dispatchedAtIso:now});
+          shipmentRefs.forEach((ref,i)=>{const item=parcels[i];const d=shipmentSnaps[i].data();tx.update(ref,{shipmentStatus:'IN_TRANSIT',currentStatusLabel:`In Transit to ${destinationHubId}`,currentHubId:bag.hubId,nextHubId:destinationHubId,transferId,updatedAt:serverTimestamp(),updatedAtIso:now});tx.set(doc(collection(db,'shipmentEvents')),{awbNumber:item.awbNumber,shipmentId:d.shipmentId,status:'IN_TRANSIT',statusLabel:`Dispatched from ${bag.hubId} to ${destinationHubId}`,location:bag.hubId,transferId,updatedBy:currentUser.uid,eventType:'INTER_HUB_DISPATCH',eventTimestamp:serverTimestamp(),eventTimestampIso:now,publicVisibility:true});});
+        });
+        await writeAuditLog('INTER_HUB_TRANSFER_DISPATCHED',transferId,`Bag ${bagId} dispatched to ${destinationHubId}`);
+        showToast(`Transfer ${transferId} dispatched.`, 'success');
+      }catch(e){showToast(e.message||'Transfer dispatch failed.','error');}
+    };
+    window.receiveTransferByBagScan=()=>{const bagId=(document.getElementById('receive-bag-id').value||'').trim().toUpperCase();const transfer=allHubTransfers.find(t=>String(t.bagId||'').toUpperCase()===bagId&&t.transferStatus==='DISPATCHED');if(!transfer){showToast('No dispatched transfer found for this bag ID.','error');return;}window.receiveHubTransfer(transfer.id);};
+    function renderHubTransfers(){const e=document.getElementById('hub-transfers-list');if(!e)return;e.innerHTML=allHubTransfers.slice(0,30).map(t=>`<div class="p-3 border rounded-xl flex flex-wrap items-center justify-between gap-2"><div><b class="font-mono">${escapeHtml(t.transferId||t.id)}</b><div>${escapeHtml(t.bagId)} • ${escapeHtml(t.sourceHubId)} → ${escapeHtml(t.destinationHubId)} • ${Number(t.parcelCount)||0} parcels</div><div class="text-slate-400">${escapeHtml(t.vehicleRef||'Vehicle not entered')} • ${escapeHtml(t.transferStatus||'')}</div></div>${t.transferStatus==='DISPATCHED' && (activeRole==='OWNER'||assignedHubId===t.destinationHubId)?`<button onclick="receiveHubTransfer('${escapeHtml(t.id)}')" class="px-3 py-2 bg-emerald-600 text-white rounded-lg font-bold">Confirm Receipt</button>`:''}</div>`).join('')||'<p class="text-slate-400">No inter-hub transfers yet.</p>';}
+    window.receiveHubTransfer=async(id)=>{const ref=doc(db,'hubTransferManifests',id);const snap=await getDoc(ref);if(!snap.exists())return;const t=snap.data();if(activeRole!=='OWNER' && assignedHubId!==t.destinationHubId){showToast('Only destination hub can receive this transfer.','error');return;}const now=new Date().toISOString();try{await runTransaction(db,async tx=>{const fresh=await tx.get(ref);if(!fresh.exists()||fresh.data().transferStatus!=='DISPATCHED')throw new Error('Transfer already processed.');tx.update(ref,{transferStatus:'RECEIVED',receivedByUid:currentUser.uid,receivedAt:serverTimestamp(),receivedAtIso:now});tx.update(doc(db,'hubBags',t.bagId),{bagStatus:'RECEIVED',receivedAtIso:now});for(const item of (t.parcels||[])){tx.update(doc(db,'shipments',item.awbNumber),{shipmentStatus:'ARRIVED_AT_HUB',currentStatusLabel:'Received at Destination Hub',currentHubId:t.destinationHubId,nextHubId:null,arrivedAtHubIso:now,updatedAt:serverTimestamp(),updatedAtIso:now});tx.set(doc(collection(db,'shipmentEvents')),{awbNumber:item.awbNumber,status:'ARRIVED_AT_HUB',statusLabel:`Received at ${t.destinationHubId}`,location:t.destinationHubId,transferId:id,updatedBy:currentUser.uid,eventType:'INTER_HUB_RECEIPT',eventTimestamp:serverTimestamp(),eventTimestampIso:now,publicVisibility:true});}});await writeAuditLog('INTER_HUB_TRANSFER_RECEIVED',id,`Transfer received at ${t.destinationHubId}`);showToast('Transfer receipt confirmed.','success');}catch(e){showToast(e.message||'Unable to receive transfer.','error');}};
+
+    function renderExceptionQueue(){const el=document.getElementById('exception-queue-list');if(!el)return;const q=(document.getElementById('exception-search')?.value||'').toLowerCase();const states=['CANCEL_REQUESTED','CANCELLED','DELIVERY_ATTEMPT_FAILED','DELIVERY_FAILED','RETURN_TO_HUB','RETURN_TO_ORIGIN','RETURNED','RTO_REQUESTED'];const rows=allShipments.filter(s=>states.includes(String(s.shipmentStatus||'').toUpperCase())&&(!q||[s.awbNumber,s.shipmentStatus,s.currentStatusLabel,s.returnReason].some(v=>String(v||'').toLowerCase().includes(q))));el.innerHTML=rows.slice(0,80).map(s=>`<div class="p-3 border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><b class="font-mono">${escapeHtml(s.awbNumber)}</b><div>${escapeHtml(s.currentStatusLabel||s.shipmentStatus)} • ${escapeHtml(s.origin?.city||'')} → ${escapeHtml(s.destination?.city||'')}</div></div><div class="flex flex-wrap gap-2">${['CANCEL_REQUESTED','BOOKED','PAYMENT_PENDING'].includes(s.shipmentStatus)?`<button onclick="resolveShipmentException('${escapeHtml(s._docId||s.awbNumber)}','CANCELLED')" class="px-3 py-2 bg-rose-600 text-white rounded-lg font-bold">Approve Cancel</button>`:''}${['DELIVERY_FAILED','DELIVERY_ATTEMPT_FAILED','RETURN_TO_HUB','RTO_REQUESTED'].includes(s.shipmentStatus)?`<button onclick="resolveShipmentException('${escapeHtml(s._docId||s.awbNumber)}','RETURN_TO_ORIGIN')" class="px-3 py-2 bg-amber-600 text-white rounded-lg font-bold">Start RTO</button>`:''}</div></div>`).join('')||'<p class="text-slate-400">No cancellation / return exceptions found.</p>';}
+    window.resolveShipmentException=async(awb,next)=>{if(!['OWNER','HUB_MANAGER'].includes(activeRole)){showToast('Manager approval required.','error');return;}const reason=prompt(`Reason for ${next}:`);if(!reason||!reason.trim())return;const ref=doc(db,'shipments',awb);const now=new Date().toISOString();try{await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw new Error('AWB missing');const old=snap.data().shipmentStatus;if(next==='CANCELLED'&&!['CANCEL_REQUESTED','BOOKED','PAYMENT_PENDING'].includes(old))throw new Error('Parcel has progressed; cancellation is blocked.');tx.update(ref,{shipmentStatus:next,currentStatusLabel:next==='CANCELLED'?'Cancelled by Hub':'Return to Origin Initiated',exceptionReason:reason,exceptionResolvedBy:currentUser.uid,exceptionResolvedAtIso:now,updatedAt:serverTimestamp(),updatedAtIso:now});tx.set(doc(collection(db,'shipmentEvents')),{awbNumber:awb,status:next,statusLabel:next==='CANCELLED'?'Cancelled by Hub':'Return to Origin Initiated',location:currentHub(),reason,updatedBy:currentUser.uid,eventType:'HUB_EXCEPTION_RESOLUTION',eventTimestamp:serverTimestamp(),eventTimestampIso:now,publicVisibility:true});});await writeAuditLog('SHIPMENT_EXCEPTION_RESOLVED',awb,`${next}: ${reason}`);showToast('Exception updated.','success');}catch(e){showToast(e.message||'Could not update exception.','error');}};
+
+    window.createHubStaffId=async()=>{if(activeRole!=='OWNER'){showToast('Only Owner can assign management roles.','error');return;}const name=document.getElementById('staff-name').value.trim();const uid=document.getElementById('staff-uid').value.trim();const hubId=document.getElementById('staff-hub').value;const role=document.getElementById('staff-role').value;if(!name||!uid||!hubId){showToast('Name, existing Google UID and hub are required.','error');return;}const userSnap=await getDoc(doc(db,'users',uid));if(!userSnap.exists()){showToast('That UID has no existing Google sign-in user record. Ask the person to sign in once first.','error');return;}const staffId=`${role==='HUB_MANAGER'?'MGR':role==='HUB_CASHIER'?'CSH':'OPS'}-${hubId.replace(/[^A-Z0-9]/g,'').slice(-5)}-${Date.now().toString().slice(-6)}`;const now=new Date().toISOString();try{await setDoc(doc(db,'hubStaff',staffId),{staffId,uid,fullName:name,role,hubId,status:'ACTIVE',createdByUid:currentUser.uid,createdAt:serverTimestamp(),createdAtIso:now});await updateDoc(doc(db,'users',uid),{role,assignedHubId:hubId,staffId,staffName:name,updatedAt:serverTimestamp(),updatedAtIso:now});await writeAuditLog('HUB_STAFF_ROLE_ASSIGNED',staffId,`${role} assigned to ${name} at ${hubId}`);document.getElementById('staff-id-result').classList.remove('hidden');document.getElementById('staff-id-value').textContent=staffId;document.getElementById('staff-id-qr').innerHTML='';if(typeof QRCode!=='undefined')new QRCode(document.getElementById('staff-id-qr'),{text:JSON.stringify({staffId,hubId,role}),width:112,height:112});showToast(`Staff ID ${staffId} created.`, 'success');}catch(e){showToast(e.message||'Staff ID creation failed.','error');}};
+    window.lookupStaffById=()=>{const id=(document.getElementById('staff-id-scan').value||'').trim().toUpperCase();const found=allHubStaff.find(x=>String(x.staffId||x.id).toUpperCase()===id);const out=document.getElementById('staff-lookup-result');if(!found){out.textContent='Staff ID not found in this management directory.';return;}out.innerHTML=`<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><b>${escapeHtml(found.fullName||'')}</b> • ${escapeHtml(found.role||'')}<div>ID: <span class="font-mono">${escapeHtml(found.staffId||found.id)}</span> • Hub: ${escapeHtml(found.hubId||'')}</div><div>Status: ${escapeHtml(found.status||'ACTIVE')}</div></div>`;};
+    function renderHubStaff(){const e=document.getElementById('hub-staff-list');if(!e)return;e.innerHTML=allHubStaff.map(x=>`<div class="p-2 border rounded-lg flex flex-wrap justify-between gap-2"><div><b class="font-mono">${escapeHtml(x.staffId||x.id)}</b> • ${escapeHtml(x.fullName||'')}<div class="text-slate-500">${escapeHtml(x.role||'')} • ${escapeHtml(x.hubId||'')} • UID ${escapeHtml(String(x.uid||'').slice(0,12))}</div></div><span class="font-bold">${escapeHtml(x.status||'ACTIVE')}</span></div>`).join('')||'<p class="text-slate-400">No staff IDs created yet.</p>';}
+
+    // ==================== OBD HANDOVER MANIFEST BUILDER ====================
+    function populateObdDropdowns() {
+      const permittedHubs = activeRole === 'OWNER' ? allHubs : allHubs.filter(h => h.id === assignedHubId);
+      const hubOptions = permittedHubs.length > 0
+        ? permittedHubs.map(h => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.hubName || h.id)} (${escapeHtml(h.id)})</option>`).join('')
+        : `<option value="HUB-DEL-01">New Delhi Central Hub (HUB-DEL-01)</option><option value="HUB-PAT-01">Patna Regional Hub (HUB-PAT-01)</option>`;
+
+      ['inbound-hub-select', 'obd-builder-hub'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerHTML = hubOptions;
+          if (assignedHubId) el.value = assignedHubId;
+        }
+      });
+
+      const approvedPartners = allUsers.filter(u => u.partnerProfile && u.partnerProfile.accountStatus === 'APPROVED');
+      const pSel = document.getElementById('obd-builder-partner');
+      if (pSel) {
+        pSel.innerHTML = approvedPartners.length > 0
+          ? approvedPartners.map(p => `<option value="${escapeHtml(p.uid)}">${escapeHtml(p.partnerProfile.fullName)} (${escapeHtml(p.partnerProfile.employeeId)})</option>`).join('')
+          : '<option value="">No Approved Partners Available</option>';
+      }
+    }
+
+    window.stageParcelForObd = async () => {
+      const awb = document.getElementById('obd-builder-awb-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!awb) return;
+      if (stagedObdParcels.some(p => p.awbNumber === awb)) {
+        showToast('Duplicate AWB rejected.', 'error');
+        return;
+      }
+      const snap = await getDoc(doc(db, 'shipments', awb));
+      if (!snap.exists()) {
+        showToast('AWB not found.', 'error');
+        return;
+      }
+      const s = snap.data();
+      if (['DELIVERED', 'CANCELLED'].includes(s.shipmentStatus)) {
+        showToast(`Cannot assign ${s.shipmentStatus} parcel.`, 'error');
+        return;
+      }
+      if (s.assignedDeliveryPartnerUid && !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(s.shipmentStatus)) {
+        showToast('Parcel already actively assigned to a Delivery Partner.', 'error');
+        return;
+      }
+
+      stagedObdParcels.push({
+        awbNumber: s.awbNumber,
+        shipmentId: s.shipmentId,
+        paymentMethod: s.paymentMethod,
+        codAmount: Number(s.codAmount) || 0,
+        destCity: s.destination?.city || '',
+        destPin: s.destination?.pincode || '',
+        scanTimestampIso: new Date().toISOString()
+      });
+      document.getElementById('obd-builder-awb-input').value = '';
+      renderObdStage();
+      renderSortStage();
+    };
+
+    function renderObdStage() {
+      const count = stagedObdParcels.length;
+      const codCount = stagedObdParcels.filter(p => p.paymentMethod === 'COD').length;
+      const preCount = count - codCount;
+
+      document.getElementById('obd-stage-count').textContent = count;
+      document.getElementById('obd-stage-cod').textContent = codCount;
+      document.getElementById('obd-stage-prepaid').textContent = preCount;
+
+      document.getElementById('obd-staged-items').innerHTML = stagedObdParcels.map((p, idx) => `
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+          <span><strong class="font-mono">${escapeHtml(p.awbNumber)}</strong> • ${escapeHtml(p.destCity)} (${escapeHtml(p.paymentMethod)})</span>
+          <button onclick="removeStagedObd(${idx})" class="text-rose-600 font-bold">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    window.removeStagedObd = (i) => {
+      stagedObdParcels.splice(i, 1);
+      renderObdStage();
+    };
+
+    window.submitHubObdManifest = async () => {
+      if (!['OWNER', 'HUB_MANAGER'].includes(activeRole)) {
+        showToast('Only Hub Manager or Owner can confirm OBD handovers.', 'error');
+        return;
+      }
+      const partnerUid = document.getElementById('obd-builder-partner').value;
+      const hubId = document.getElementById('obd-builder-hub').value;
+      if (!partnerUid || stagedObdParcels.length === 0) {
+        showToast('Select an approved Partner and stage at least one parcel.', 'error');
+        return;
+      }
+
+      const handoverId = `OBD-${Date.now()}`;
+      const nowIso = new Date().toISOString();
+
+      try {
+        await runTransaction(db, async (tx) => {
+          for (const item of stagedObdParcels) {
+            const sRef = doc(db, 'shipments', item.awbNumber);
+            const sDoc = await tx.get(sRef);
+            if (!sDoc.exists()) throw new Error(`Missing ${item.awbNumber}`);
+            const sData = sDoc.data();
+            if (sData.assignedDeliveryPartnerUid && !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(sData.shipmentStatus)) {
+              throw new Error(`${item.awbNumber} already assigned.`);
+            }
+
+            tx.update(sRef, {
+              assignedDeliveryPartnerUid: partnerUid,
+              currentHubId: hubId,
+              shipmentStatus: 'READY_FOR_OBD',
+              currentStatusLabel: `Handed Over via OBD (${handoverId})`,
+              updatedAt: serverTimestamp(),
+              updatedAtIso: nowIso
+            });
+
+            tx.set(doc(collection(db, 'shipmentEvents')), {
+              shipmentId: sData.shipmentId,
+              awbNumber: item.awbNumber,
+              status: 'READY_FOR_OBD',
+              statusLabel: `OBD Handover Confirmed (${handoverId})`,
+              location: hubId,
+              eventTimestamp: serverTimestamp(),
+              eventTimestampIso: nowIso,
+              updatedBy: currentUser.uid,
+              partnerUid,
+              handoverId,
+              eventType: 'OBD_HUB_HANDOVER',
+              publicVisibility: true
+            });
+          }
+
+          tx.set(doc(db, 'handoverManifests', handoverId), {
+            handoverId,
+            hubId,
+            hubManagerUid: currentUser.uid,
+            deliveryPartnerUid: partnerUid,
+            parcels: stagedObdParcels,
+            parcelCount: stagedObdParcels.length,
+            manifestStatus: 'CONFIRMED',
+            confirmationStatus: 'CONFIRMED',
+            handoverTimestamp: serverTimestamp(),
+            handoverTimestampIso: nowIso
+          });
+        });
+
+        await addDoc(collection(db, 'notifications'), {
+          partnerUid,
+          hubId,
+          type: 'NEW_OBD_MANIFEST',
+          message: `OBD Manifest ${handoverId}: ${stagedObdParcels.length} parcel(s) assigned to your route.`,
+          read: false,
+          createdAt: serverTimestamp(),
+          createdAtIso: nowIso
+        });
+
+        await writeAuditLog('OBD_MANIFEST_CREATED', handoverId, `Assigned ${stagedObdParcels.length} parcels to partner ${partnerUid} from ${hubId}`);
+        stagedObdParcels = [];
+        renderObdStage();
+        showToast(`OBD Manifest ${handoverId} confirmed!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'OBD handover failed.', 'error');
+      }
+    };
+
+    function renderHubObdHistory() {
+      const el = document.getElementById('hub-obd-history');
+      if (!el) return;
+      el.innerHTML = allHandovers.slice(0, 15).map(m => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+          <div>
+            <span class="font-mono font-bold text-navy-900">${escapeHtml(m.handoverId)}</span>
+            <span class="text-slate-600 ml-2">Hub: ${escapeHtml(m.hubId)} • Partner: <span class="font-mono">${escapeHtml(String(m.deliveryPartnerUid || '').slice(0, 10))}</span></span>
+          </div>
+          <span class="font-bold text-emerald-700">${m.parcelCount} Parcels</span>
+        </div>
+      `).join('') || '<p class="text-slate-400">No OBD manifests yet.</p>';
+    }
+
+    // ==================== PARTNER MANAGEMENT & APPROVALS ====================
+    window.filterPartnerList = (status) => {
+      partnerStatusFilter = status;
+      renderPartnerDirectory();
+    };
+
+    function renderPartnerDirectory() {
+      const qText = (document.getElementById('partner-search-input')?.value || '').trim().toLowerCase();
+      const partners = allUsers.filter(u => u.partnerProfile);
+
+      const filtered = partners.filter(u => {
+        const p = u.partnerProfile;
+        if (partnerStatusFilter !== 'ALL' && p.accountStatus !== partnerStatusFilter) return false;
+        if (!qText) return true;
+        return [p.fullName, p.employeeId, p.mobileNumber, u.email, p.assignedHubId]
+          .some(v => String(v || '').toLowerCase().includes(qText));
+      });
+
+      const listEl = document.getElementById('partner-directory-list');
+      if (!listEl) return;
+
+      listEl.innerHTML = filtered.map(u => {
+        const p = u.partnerProfile;
+        const canManage = ['OWNER', 'HUB_MANAGER'].includes(activeRole);
+        const assignedCount = allShipments.filter(s => s.assignedDeliveryPartnerUid === u.uid).length;
+        const deliveredCount = allShipments.filter(s => s.assignedDeliveryPartnerUid === u.uid && s.shipmentStatus === 'DELIVERED').length;
+
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-sm text-navy-900">${escapeHtml(p.fullName)}</span>
+                <span class="font-mono font-bold text-slate-500">(${escapeHtml(p.employeeId)})</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${p.accountStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : (p.accountStatus === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')}">
+                  ${escapeHtml(p.accountStatus)}
+                </span>
+              </div>
+              <div class="text-slate-600">
+                Hub: <strong>${escapeHtml(p.assignedHubId)}</strong> • Mobile: <span class="font-mono">+91 ${escapeHtml(p.mobileNumber)}</span> • ${escapeHtml(u.email)}
+              </div>
+              <div class="text-slate-500">
+                Assigned: <strong>${assignedCount}</strong> • Delivered: <strong class="text-emerald-700">${deliveredCount}</strong> • Duty: <strong>${p.onDuty ? 'ON DUTY' : 'OFF DUTY'}</strong>
+              </div>
+            </div>
+
+            ${canManage ? `
+              <div class="flex flex-wrap gap-2">
+                ${p.accountStatus !== 'APPROVED' ? `
+                  <button onclick="setPartnerAccountStatus('${escapeHtml(u.uid)}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Approve</button>
+                ` : ''}
+                ${p.accountStatus !== 'SUSPENDED' ? `
+                  <button onclick="setPartnerAccountStatus('${escapeHtml(u.uid)}', 'SUSPENDED')" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold">Suspend</button>
+                ` : `
+                  <button onclick="setPartnerAccountStatus('${escapeHtml(u.uid)}', 'APPROVED')" class="px-3 py-1.5 rounded-lg bg-brand-600 text-white font-bold">Reactivate</button>
+                `}
+                ${p.accountStatus === 'PENDING' ? `
+                  <button onclick="setPartnerAccountStatus('${escapeHtml(u.uid)}', 'REJECTED')" class="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 font-bold">Reject</button>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('') || '<p class="text-xs text-slate-400 text-center py-6">No matching Delivery Partners found.</p>';
+    }
+
+    window.setPartnerAccountStatus = async (partnerUid, nextStatus) => {
+      if (!['OWNER', 'HUB_MANAGER'].includes(activeRole)) {
+        showToast('Insufficient role permission.', 'error');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      try {
+        await updateDoc(doc(db, 'users', partnerUid), {
+          role: nextStatus === 'APPROVED' ? 'DELIVERY_PARTNER' : `DELIVERY_PARTNER_${nextStatus}`,
+          'partnerProfile.accountStatus': nextStatus,
+          updatedAt: serverTimestamp()
+        });
+
+        await addDoc(collection(db, 'notifications'), {
+          partnerUid,
+          type: `PARTNER_${nextStatus}`,
+          message: `Your Delivery Partner account status has been updated to ${nextStatus}.`,
+          read: false,
+          createdAt: serverTimestamp(),
+          createdAtIso: nowIso
+        });
+
+        await writeAuditLog(`PARTNER_${nextStatus}`, partnerUid, `Partner account set to ${nextStatus} by ${currentUser.email}`);
+        showToast(`Partner marked ${nextStatus}.`, 'success');
+      } catch (err) {
+        showToast('Failed to update partner status.', 'error');
+      }
+    };
+
+    // ==================== RECEIVER EMAIL OTP (TEST MODE) & EXCEPTIONS ====================
+    window.issueTestModeDeliveryOtp = async () => {
+      const awb = document.getElementById('otp-gen-awb').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!awb) return;
+      const snap = await getDoc(doc(db, 'shipments', awb));
+      if (!snap.exists()) {
+        showToast('AWB not found.', 'error');
+        return;
+      }
+      const s = snap.data();
+      const receiverEmail = s.receiver?.email;
+      const resBox = document.getElementById('test-otp-result-box');
+      resBox.classList.remove('hidden');
+
+      if (!receiverEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receiverEmail)) {
+        resBox.className = 'rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900';
+        resBox.innerHTML = `<strong>OTP UNAVAILABLE:</strong> Shipment <span class="font-mono font-bold">${escapeHtml(awb)}</span> has no valid <code class="font-mono">receiver.email</code>. Never falls back to sender email.`;
+        return;
+      }
+
+      const testOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+      const nowIso = new Date().toISOString();
+      const expiresAtIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+      await setDoc(doc(db, 'deliveryOtp', awb), {
+        awbNumber: awb,
+        shipmentId: s.shipmentId,
+        receiverEmail,
+        otpCode: testOtpCode,
+        mode: 'TEST_MODE_SIMULATION',
+        used: false,
+        failedAttempts: 0,
+        maxAttempts: 5,
+        requestedAtIso: nowIso,
+        expiresAtIso
+      });
+
+      resBox.className = 'rounded-xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-950 space-y-1';
+      resBox.innerHTML = `
+        <div><strong>TEST MODE OTP ISSUED</strong> for <span class="font-mono font-bold">${escapeHtml(awb)}</span></div>
+        <div>Receiver Email: <strong>${escapeHtml(maskEmail(receiverEmail))}</strong> • Test Code: <span class="font-mono font-extrabold text-base">${testOtpCode}</span></div>
+        <div class="text-[11px] text-amber-800">Production email dispatch via trusted backend Cloud Functions is currently in TEST MODE.</div>
+      `;
+      showToast('Test Mode OTP generated.', 'success');
+    };
+
+    function renderFailedAttemptsFeed() {
+      const el = document.getElementById('failed-attempts-feed');
+      if (!el) return;
+      el.innerHTML = allDeliveryAttempts.slice(0, 20).map(a => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+          <div class="flex justify-between">
+            <span class="font-mono font-extrabold text-navy-900">${escapeHtml(a.awbNumber)}</span>
+            <span class="font-bold text-rose-700">Attempt #${escapeHtml(a.attemptNumber)}</span>
+          </div>
+          <div class="font-semibold text-slate-800">${escapeHtml(a.reason)}</div>
+          ${a.notes ? `<div class="text-slate-500">Remarks: ${escapeHtml(a.notes)}</div>` : ''}
+          <div class="text-[10px] text-slate-400">GPS Consent: ${a.authorizedLocation ? 'Recorded' : 'Not Attached'} • ${a.attemptTimestampIso ? new Date(a.attemptTimestampIso).toLocaleString('en-IN') : ''}</div>
+        </div>
+      `).join('') || '<p class="text-slate-400">No failed attempts recorded.</p>';
+    }
+
+    function renderPodAndOtpFeed() {
+      const el = document.getElementById('pod-verification-feed');
+      if (!el) return;
+      const deliveredWithPod = allShipments.filter(s => s.proofOfDelivery);
+      el.innerHTML = deliveredWithPod.slice(0, 20).map(s => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-emerald-50/40 space-y-1">
+          <div class="flex justify-between">
+            <span class="font-mono font-extrabold text-navy-900">${escapeHtml(s.awbNumber)}</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">OTP VERIFIED</span>
+          </div>
+          <div class="text-slate-700">Receiver Ack: <strong>${escapeHtml(s.proofOfDelivery.recipientName || '—')}</strong> • Signature: <strong>${s.proofOfDelivery.signatureCaptured ? 'Captured' : 'None'}</strong></div>
+          <div class="text-[10px] text-slate-400">${s.proofOfDelivery.deliveredAtIso ? new Date(s.proofOfDelivery.deliveredAtIso).toLocaleString('en-IN') : ''}</div>
+        </div>
+      `).join('') || '<p class="text-slate-400">No verified POD records yet.</p>';
+    }
+
+    // ==================== COD & HUB CASHIER SETTLEMENT ====================
+    function renderCodModule() {
+      const qEl = document.getElementById('hub-settlements-queue');
+      const cEl = document.getElementById('hub-cod-collections-list');
+      if (!qEl || !cEl) return;
+
+      const canSettle = ['OWNER', 'HUB_MANAGER', 'HUB_CASHIER'].includes(activeRole);
+      const totalCollected = allCodCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const totalConfirmed = allCashSettlements.filter(st => st.confirmationStatus === 'CONFIRMED').reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const maxAllowedSettlement = Math.max(0, totalCollected - totalConfirmed);
+
+      qEl.innerHTML = allCashSettlements.map(st => {
+        const isPending = st.confirmationStatus === 'PENDING_HUB_CONFIRMATION';
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-mono font-extrabold text-navy-900">${escapeHtml(st.receiptId || st.id)}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${st.confirmationStatus === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-800' : (st.confirmationStatus === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800')}">
+                ${escapeHtml(st.confirmationStatus)}
+              </span>
+            </div>
+            <div class="flex justify-between text-slate-700">
+              <span>Partner: <span class="font-mono">${escapeHtml(String(st.partnerUid || '').slice(0, 10))}</span></span>
+              <strong class="font-mono text-sm">₹${st.settledAmount}</strong>
+            </div>
+            ${(isPending && canSettle) ? `
+              <div class="flex gap-2 pt-1.5">
+                <button onclick="confirmCashSettlement('${escapeHtml(st.id)}', ${Number(st.settledAmount) || 0}, ${maxAllowedSettlement})" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
+                  Confirm Cash Received
+                </button>
+                <button onclick="rejectCashSettlement('${escapeHtml(st.id)}')" class="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 font-bold">
+                  Reject
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('') || '<p class="text-slate-400">No cash settlements submitted.</p>';
+
+      cEl.innerHTML = allCodCollections.slice(0, 20).map(c => `
+        <div class="p-3 rounded-xl border border-slate-200 flex justify-between items-center">
+          <div>
+            <span class="font-mono font-bold text-navy-900">${escapeHtml(c.awbNumber)}</span>
+            <span class="text-[11px] text-slate-400 block">Partner: ${escapeHtml(String(c.partnerUid || '').slice(0, 10))}</span>
+          </div>
+          <span class="font-mono font-extrabold text-emerald-700">₹${c.collectedAmount}</span>
+        </div>
+      `).join('') || '<p class="text-slate-400">No COD collections yet.</p>';
+    }
+
+    window.confirmCashSettlement = async (settlementId, amount, maxAllowed) => {
+      if (amount > maxAllowed + 0.01) {
+        showToast('Settlement amount exceeds uncollected/unsettled COD balance.', 'error');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      try {
+        await updateDoc(doc(db, 'cashSettlements', settlementId), {
+          confirmationStatus: 'CONFIRMED',
+          verifiedCashierUid: currentUser.uid,
+          verifiedCashierEmail: currentUser.email,
+          confirmedAt: serverTimestamp(),
+          confirmedAtIso: nowIso
+        });
+        await writeAuditLog('COD_SETTLEMENT_CONFIRMED', settlementId, `Confirmed ₹${amount} cash settlement by ${currentUser.email}`);
+        showToast(`Settlement ${settlementId} confirmed.`, 'success');
+      } catch (e) {
+        showToast('Failed to confirm settlement.', 'error');
+      }
+    };
+
+    window.rejectCashSettlement = async (settlementId) => {
+      const reason = prompt('Enter reason for rejecting cash settlement:') || 'Cash mismatch';
+      await updateDoc(doc(db, 'cashSettlements', settlementId), {
+        confirmationStatus: 'REJECTED',
+        rejectionReason: reason,
+        reviewedByUid: currentUser.uid,
+        reviewedAtIso: new Date().toISOString()
+      });
+      await writeAuditLog('COD_SETTLEMENT_REJECTED', settlementId, `Rejected settlement: ${reason}`);
+      showToast('Settlement rejected.', 'info');
+    };
+
+    // ==================== HUBS & CUSTOMER DIRECTORY ====================
+    window.openCreateHubModal = () => {
+      if (activeRole !== 'OWNER') {
+        showToast('Only OWNER can create new hubs.', 'error');
+        return;
+      }
+      document.getElementById('create-hub-modal').classList.remove('hidden');
+    };
+    window.closeCreateHubModal = () => document.getElementById('create-hub-modal').classList.add('hidden');
+
+    window.submitNewHub = async (e) => {
+      e.preventDefault();
+      const hubId = document.getElementById('nhub-id').value.trim().toUpperCase();
+      const nowIso = new Date().toISOString();
+      const hubObj = {
+        hubId,
+        hubCode: document.getElementById('nhub-code').value.trim().toUpperCase(),
+        hubName: document.getElementById('nhub-name').value.trim(),
+        city: document.getElementById('nhub-city').value.trim(),
+        district: document.getElementById('nhub-district').value.trim(),
+        state: document.getElementById('nhub-state').value.trim(),
+        pincode: document.getElementById('nhub-pin').value.trim(),
+        contactNumber: document.getElementById('nhub-phone').value.trim(),
+        hubManagerUid: document.getElementById('nhub-mgr-uid').value.trim() || null,
+        fullAddress: document.getElementById('nhub-address').value.trim(),
+        status: 'ACTIVE',
+        createdAt: serverTimestamp(),
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso
+      };
+      await setDoc(doc(db, 'hubs', hubId), hubObj);
+      await writeAuditLog('HUB_CREATED', hubId, `Created hub ${hubObj.hubName}`);
+      closeCreateHubModal();
+      showToast(`Hub ${hubId} created.`, 'success');
+    };
+
+    window.toggleHubActiveStatus = async (hubId, currentStatus) => {
+      if (activeRole !== 'OWNER') {
+        showToast('Only OWNER can activate/deactivate hubs.', 'error');
+        return;
+      }
+      const nextStatus = currentStatus === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE';
+      await updateDoc(doc(db, 'hubs', hubId), { status: nextStatus, updatedAtIso: new Date().toISOString() });
+      await writeAuditLog('HUB_STATUS_UPDATED', hubId, `Hub set to ${nextStatus}`);
+      showToast(`Hub ${hubId} set to ${nextStatus}.`, 'info');
+    };
+
+    function renderHubsDirectory() {
+      const grid = document.getElementById('hubs-directory-grid');
+      if (!grid) return;
+      grid.innerHTML = allHubs.map(h => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-sm text-navy-900">${escapeHtml(h.hubName || h.id)}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${h.status === 'INACTIVE' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(h.status || 'ACTIVE')}</span>
+          </div>
+          <div class="font-mono text-[11px] text-slate-500">ID: ${escapeHtml(h.id)} • Code: ${escapeHtml(h.hubCode || '—')}</div>
+          <div class="text-slate-700">${escapeHtml(h.city || '')}, ${escapeHtml(h.district || '')}, ${escapeHtml(h.state || '')} - <span class="font-mono">${escapeHtml(h.pincode || '')}</span></div>
+          ${activeRole === 'OWNER' ? `
+            <div class="pt-2">
+              <button onclick="toggleHubActiveStatus('${escapeHtml(h.id)}', '${escapeHtml(h.status || 'ACTIVE')}')" class="px-3 py-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px]">
+                ${h.status === 'INACTIVE' ? 'Activate Hub' : 'Deactivate Hub'}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('') || '<p class="text-slate-400">No hubs configured yet.</p>';
+    }
+
+    function renderCustomerShipmentDirectory() {
+      const q = (document.getElementById('customer-lookup-input')?.value || '').trim().toLowerCase();
+      const container = document.getElementById('customer-shipments-table');
+      if (!container) return;
+
+      const rows = allShipments.filter(s => {
+        if (!q) return true;
+        return [s.awbNumber, s.sender?.email, s.customerUid, s.receiver?.name]
+          .some(v => String(v || '').toLowerCase().includes(q));
+      });
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+              <th class="py-2 pr-3">AWB</th>
+              <th class="py-2 pr-3">Customer Email / UID</th>
+              <th class="py-2 pr-3">Origin → Dest</th>
+              <th class="py-2 pr-3">Status</th>
+              <th class="py-2">Tariff</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.slice(0, 30).map(s => `
+              <tr>
+                <td class="py-2.5 pr-3 font-mono font-bold text-navy-900">${escapeHtml(s.awbNumber)}</td>
+                <td class="py-2.5 pr-3">${escapeHtml(s.sender?.email || '')}<br/><span class="font-mono text-[10px] text-slate-400">${escapeHtml(String(s.customerUid || '').slice(0, 12))}</span></td>
+                <td class="py-2.5 pr-3">${escapeHtml(s.origin?.city || '')} → ${escapeHtml(s.destination?.city || '')}</td>
+                <td class="py-2.5 pr-3 font-bold">${escapeHtml(s.currentStatusLabel || s.shipmentStatus)}</td>
+                <td class="py-2.5 font-mono font-bold">₹${s.shippingCharge} (${escapeHtml(s.paymentMethod)})</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // ==================== ATTENDANCE, NOTIFICATIONS & AUDIT LOGS ====================
+    function renderHubAttendance() {
+      const el = document.getElementById('hub-attendance-list');
+      if (!el) return;
+      el.innerHTML = allAttendance.slice(0, 25).map(a => `
+        <div class="py-2.5 flex justify-between items-center">
+          <div>
+            <span class="font-bold text-navy-900">${escapeHtml(a.employeeId || a.partnerUid)}</span>
+            <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-bold ${a.actionType === 'DUTY_START' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">${escapeHtml(a.actionType)}</span>
+          </div>
+          <span class="font-mono text-[11px] text-slate-500">${a.timestampIso ? new Date(a.timestampIso).toLocaleString('en-IN') : ''}</span>
+        </div>
+      `).join('') || '<p class="text-slate-400 py-4">No attendance entries.</p>';
+    }
+
+    function renderHubNotifications() {
+      const el = document.getElementById('hub-notifications-list');
+      if (!el) return;
+      el.innerHTML = allNotifications.slice(0, 25).map(n => `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+          <div class="font-bold text-navy-900 text-[10px] uppercase">${escapeHtml(n.type || 'SYSTEM')}</div>
+          <div class="text-slate-700">${escapeHtml(n.message || '')}</div>
+        </div>
+      `).join('') || '<p class="text-slate-400">No notifications.</p>';
+    }
+
+    async function loadSettingsForm() {
+      try {
+        const snap = await getDoc(doc(db, 'systemSettings', 'global'));
+        if (snap.exists()) {
+          const d = snap.data();
+          if (typeof d.normalRatePerHalfKg === 'number') document.getElementById('set-normal-rate').value = d.normalRatePerHalfKg;
+          if (typeof d.expressRatePerHalfKg === 'number') document.getElementById('set-express-rate').value = d.expressRatePerHalfKg;
+          if (typeof d.additionalFee === 'number') document.getElementById('set-extra-fee').value = d.additionalFee;
+          if (typeof d.codEnabled === 'boolean') document.getElementById('set-cod-enabled').value = String(d.codEnabled);
+        }
+      } catch (_) {}
+    }
+
+    window.saveOwnerSystemSettings = async () => {
+      if (activeRole !== 'OWNER') {
+        showToast('Only OWNER can save pricing and system settings.', 'error');
+        return;
+      }
+      const normalRatePerHalfKg = Number(document.getElementById('set-normal-rate').value);
+      const expressRatePerHalfKg = Number(document.getElementById('set-express-rate').value);
+      const additionalFee = Number(document.getElementById('set-extra-fee').value);
+      const codEnabled = document.getElementById('set-cod-enabled').value === 'true';
+
+      await setDoc(doc(db, 'systemSettings', 'global'), {
+        normalRatePerHalfKg,
+        expressRatePerHalfKg,
+        additionalFee,
+        codEnabled,
+        updatedAt: serverTimestamp(),
+        updatedAtIso: new Date().toISOString(),
+        updatedByUid: currentUser.uid
+      }, { merge: true });
+
+      await writeAuditLog('PRICING_SETTINGS_UPDATED', 'systemSettings/global', `Normal ₹${normalRatePerHalfKg}, Express ₹${expressRatePerHalfKg}, Fee ₹${additionalFee}, COD=${codEnabled}`);
+      showToast('System tariff settings updated.', 'success');
+    };
+
+    async function writeAuditLog(actionType, targetId, summary) {
+      await addDoc(collection(db, 'auditLogs'), {
+        actionType,
+        targetId,
+        summary,
+        actorUid: currentUser?.uid || 'SYSTEM',
+        actorEmail: currentUser?.email || '',
+        actorRole: activeRole || 'UNKNOWN',
+        timestamp: serverTimestamp(),
+        timestampIso: new Date().toISOString()
+      });
+    }
+
+    function renderAuditLogs() {
+      const el = document.getElementById('audit-log-feed');
+      if (!el) return;
+      el.innerHTML = allAuditLogs.slice(0, 25).map(l => `
+        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex justify-between items-center gap-2">
+          <div>
+            <span class="font-mono font-bold text-navy-900">${escapeHtml(l.actionType)}</span>
+            <span class="text-slate-600 ml-2">${escapeHtml(l.summary)}</span>
+          </div>
+          <span class="font-mono text-[10px] text-slate-400 shrink-0">${l.timestampIso ? new Date(l.timestampIso).toLocaleString('en-IN') : ''}</span>
+        </div>
+      `).join('') || '<p class="text-slate-400">No audit entries yet.</p>';
+    }
+
+    // ==================== CSV EXPORTS & TAB NAVIGATION ====================
+    window.exportShipmentsCsv = () => {
+      const headers = ['AWB', 'ShipmentID', 'CustomerUID', 'DeliveryType', 'ActualWeight', 'ChargeableWeight', 'ShippingCharge', 'PaymentMethod', 'CODAmount', 'Status', 'OriginCity', 'DestCity', 'CreatedAt'];
+      const rows = allShipments.map(s => [
+        s.awbNumber, s.shipmentId, s.customerUid, s.deliveryType,
+        s.actualWeight, s.chargeableWeight, s.shippingCharge, s.paymentMethod,
+        s.codAmount || 0, s.shipmentStatus, s.origin?.city || '', s.destination?.city || '', s.createdAtIso || ''
+      ]);
+      downloadCsvFile('ecom-shipments-report.csv', headers, rows);
+    };
+
+    window.exportCodSettlementsCsv = () => {
+      const headers = ['ReceiptID', 'PartnerUID', 'HubID', 'SettledAmount', 'ConfirmationStatus', 'SubmittedAt'];
+      const rows = allCashSettlements.map(st => [
+        st.receiptId || st.id, st.partnerUid, st.hubId, st.settledAmount, st.confirmationStatus, st.submittedAtIso || ''
+      ]);
+      downloadCsvFile('ecom-cod-settlements.csv', headers, rows);
+    };
+
+    function downloadCsvFile(filename, headers, rows) {
+      const csvContent = [headers, ...rows]
+        .map(r => r.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.switchHubTab = (tabName) => {
+      if (activeRole === 'HUB_CASHIER' && ['pickup','sorting','transfers','inbound','obd','partners'].includes(tabName)) { showToast('Your cashier role does not include parcel operations access.','error'); return; }
+      if (tabName !== 'inbound') stopHubScanner();
+      if (!['pickup','sorting','transfers'].includes(tabName)) stopOpsScanner();
+      document.querySelectorAll('.htab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`htab-${tabName}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.htab-btn').forEach(b => {
+        b.className = b.dataset.htab === tabName
+          ? 'htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-navy-900 text-white text-left'
+          : 'htab-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 text-left';
+      });
+      lucide.createIcons();
+    };
+
+    function maskEmail(email) {
+      const [user, dom] = String(email || '').split('@');
+      if (!user || !dom) return email;
+      return `${user.slice(0, 2)}***@${dom}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-navy-900 text-white border-emerald-500',
+        error: 'bg-rose-950 text-white border-rose-500',
+        info: 'bg-slate-900 text-white border-blue-400'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs font-semibold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 3800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
